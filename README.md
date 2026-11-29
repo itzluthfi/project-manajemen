@@ -43,3 +43,34 @@ Atur secrets berikut di **Settings → Secrets and variables → Actions** pada 
 | `WINDOWS_SIGN_PFX_PASSWORD` | `release-desktop.yml` | Opsional | Password sertifikat `.pfx` untuk `WINDOWS_SIGN_PFX_B64`. |
 
 > \* `GITHUB_TOKEN` disediakan otomatis oleh GitHub Actions dengan izin `contents: write` pada `release-desktop.yml`. `TAURI_SIGNING_PRIVATE_KEY` diperlukan apabila fitur Tauri auto-updater signing diaktifkan.
+
+---
+
+## Role & Hak Akses (Permissions)
+
+Sistem manajemen proyek **AKKarya** membagi hak akses menjadi dua level: **Level Sistem (Admin Panel)** dan **Level Project**.
+
+### 1. Level Sistem (AKKarya Admin Panel — `/admin-panel`)
+
+| Role | Siapa | Fitur & Hak Akses |
+| :--- | :--- | :--- |
+| **Super Admin** | User yang terdaftar di `ADMIN_USERS` (default: `admin`) | - Login ke `/admin-panel` (autentikasi langsung ke PostgreSQL)<br>- Melihat ringkasan sistem (total user, project, task, status realtime)<br>- Membuat user baru (registrasi publik ditutup)<br>- Mengaktifkan / menonaktifkan akun user<br>- Reset password user<br>- Menghapus user<br>- Mengatur & mengubah role member di setiap project (`Read`, `Write`, `Admin`) |
+| **User Biasa** | `staff`, `viewer`, dan akun tim lainnya | - **Tidak** dapat mengakses `/admin-panel`<br>- Hanya dapat mengakses Web App (`https://project-manajement.sir-l.web.id`) dan Desktop Notch sesuai role di masing-masing project |
+
+### 2. Level Project (Per-Project Permissions)
+
+Setiap user yang ditambahkan ke dalam project memiliki salah satu dari 3 role berikut (ditambah **Owner** pembuat project):
+
+| Role | Kode DB | Fitur & Kemampuan di Project |
+| :--- | :---: | :--- |
+| **Read (Viewer)** | `0` | - Melihat daftar task, Kanban, Gantt Chart, Table, dan List<br>- Membaca deskripsi, lampiran, dan komentar task<br>- **Tidak** bisa membuat, mengedit, memindahkan, atau menghapus task<br>- **Tidak** bisa mengubah pengaturan project |
+| **Write (Staff / Editor)** | `1` | - Semua fitur **Read**<br>- Membuat task baru (`+ Create a task`)<br>- Mengedit judul, deskripsi, tanggal (Start/End/Due Date), label, dan assignee task<br>- Memindahkan kartu di Kanban & mengubah progress/status selesai (`done`)<br>- Menambah komentar dan mengunggah lampiran<br>- **Tidak** bisa menghapus project atau mengelola member project |
+| **Admin (Project Manager)** | `2` | - Semua fitur **Write**<br>- Menghapus task & mengelola bucket/kolom Kanban<br>- Menambah, mengubah role, atau menghapus member di project tersebut<br>- Mengubah pengaturan project (nama, deskripsi, arsip)<br>- Mengelola webhook & integrasi project |
+| **Owner** | Pembuat | - Hak penuh atas project termasuk menghapus project secara permanen |
+
+### 3. Konfigurasi Default Saat Ini
+
+| Project | `admin` | `staff` | `viewer` |
+| :--- | :---: | :---: | :---: |
+| **AKStudio** (`id=6`) | Owner | **Write** (`1`) | **Read** (`0`) |
+| **Tim IT** (`id=7`) | Owner | **Admin** (`2`) | **Write** (`1`) |
