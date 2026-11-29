@@ -118,8 +118,8 @@
   }
 
   function enhanceProjectCards() {
-    if (location.pathname !== '/projects') return;
-    var cards = document.querySelectorAll('.projects a[href^="/projects/"], .project-card, a[href^="/projects/"].card');
+    if (location.pathname !== '/projects' && location.pathname !== '/') return;
+    var cards = document.querySelectorAll('.projects a[href^="/projects/"], .project-card, a[href^="/projects/"].card, a[href^="/projects/"]');
     if (!cards || cards.length === 0) return;
 
     fetchTaskStats(function (map) {
