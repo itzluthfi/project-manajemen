@@ -102,6 +102,39 @@ services:
       - vikunja_internal
     restart: unless-stopped
 
+  admin-panel:
+    build:
+      context: ./admin-panel
+      dockerfile: Dockerfile
+    container_name: akkarya-admin-panel
+    depends_on:
+      postgres:
+        condition: service_healthy
+      vikunja:
+        condition: service_healthy
+    environment:
+      PORT: "3458"
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: ${POSTGRES_DB:-vikunja}
+      PGUSER: ${POSTGRES_USER:-vikunja}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      APP_API_URL: http://vikunja:3456
+      REALTIME_URL: http://realtime-bridge:3457
+      ADMIN_USERS: ${ADMIN_USERS:-admin}
+      ADMIN_SESSION_SECRET: ${VIKUNJA_JWT_SECRET:?VIKUNJA_JWT_SECRET is required}
+    ports:
+      - "127.0.0.1:3458:3458"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3458/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks:
+      - vikunja_internal
+    restart: unless-stopped
+
 volumes:
   pg_data:
   redis_data:

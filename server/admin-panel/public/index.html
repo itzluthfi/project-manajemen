@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="id" class="h-full bg-slate-50">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AKKarya Admin Panel — Project Management</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+  </style>
+</head>
+<body class="h-full text-slate-900 antialiased">
+  <div id="app" class="min-h-full"></div>
+
+  <script>
+    const API_BASE = "/admin-panel/api";
+    const PERM_LABELS = { 0: "Read Only", 1: "Read & Write", 2: "Admin" };
+    const PERM_BADGE = {
+      0: "bg-slate-100 text-slate-700 border-slate-200",
+      1: "bg-blue-50 text-blue-700 border-blue-200",
+      2: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    };
+
+    const state = {
+      user: null,
+      tab: "overview",
+      overview: null,
+      users: [],
+      projects: [],
+      searchUser: "",
+      loading: true,
+      error: "",
+      toast: "",
+      sidebarOpen: false,
+      modal: null,
+    };
+
+    function showToast(msg) {
+      state.toast = msg;
+      render();
+      setTimeout(() => {
+        if (state.toast === msg) { state.toast = ""; render(); }
+      }, 3200);
+    }
+
+    async function api(path, opts = {}) {
+      const res = await fetch(API_BASE + path, {
+        headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
+        ...opts,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    async function loadAll() {
+      const [ov, us, pr] = await Promise.all([
+        api("/overview"),
+        api("/users"),
+        api("/projects"),
+      ]);
+      state.overview = ov;
+      state.users = us.users || [];
+      state.projects = pr.projects || [];
+    }
+
+    async function init() {
+      try {
+        const me = await api("/auth/me");
+        state.user = me.user;
+        await loadAll();
+      } catch {
+        state.user = null;
+      } finally {
+        state.loading = false;
+        render();
+      }
+    }
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function renderLogin() {
+      return `
+        <div class="min-h-screen flex items-center justify-center bg-slate-50 px-4">
+          <div class="w-full max-w-md bg-white border border-slate-200 rounded-2xl shadow-sm p-8">
+            <div class="flex items-center gap-3 mb-6">
+              <div class="w-10 h-10 rounded-xl bg-[#1967d2] text-white flex items-center justify-center font-bold text-lg">A</div>
+              <div>
+                <h1 class="text-lg font-bold text-slate-900">AKKarya Admin Panel</h1>
+                <p class="text-xs text-slate-500">akkarya-project-management</p>
+              </div>
+            </div>
+            ${state.error ? `<div class="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs">${esc(state.error)}</div>` : ""}
+            <form id="login-form" class="space-y-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Username Admin</label>
+                <input name="username" type="text" required placeholder="admin" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1967d2]/30 focus:border-[#1967d2]" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+                <input name="password" type="password" required placeholder="••••••••" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1967d2]/30 focus:border-[#1967d2]" />
+              </div>
+              <button type="submit" class="w-full py-2.5 bg-[#1967d2] hover:bg-[#1557b0] text-white font-semibold text-sm rounded-lg transition">
+                Masuk ke Admin Panel
+              </button>
+            </form>
+            <div class="mt-5 pt-4 border-t border-slate-100 text-center">
+              <a href="/" class="text-xs text-[#1967d2] hover:underline font-medium">← Kembali ke Workspace Project Management</a>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderOverview() {
+      const ov = state.overview || { users: {}, projects: {}, tasks: {}, realtime: {}, auditLogs: [] };
+      const rtOk = ov.realtime?.status === "ok";
+      return `
+        <div class="space-y-6">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white border border-slate-200 rounded-xl p-4">
+              <div class="text-xs font-medium text-slate-500">Total User</div>
+              <div class="mt-1 text-2xl font-bold text-slate-900">${ov.users.total ?? 0}</div>
+              <div class="mt-1 text-xs text-emerald-600">${ov.users.active ?? 0} akun aktif</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-xl p-4">
+              <div class="text-xs font-medium text-slate-500">Project Aktif</div>
+              <div class="mt-1 text-2xl font-bold text-slate-900">${ov.projects.total ?? 0}</div>
+              <div class="mt-1 text-xs text-slate-500">Di luar Inbox pribadi</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-xl p-4">
+              <div class="text-xs font-medium text-slate-500">Total Task</div>
+              <div class="mt-1 text-2xl font-bold text-slate-900">${ov.tasks.total ?? 0}</div>
+              <div class="mt-1 text-xs text-amber-600">${ov.tasks.open ?? 0} belum selesai</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-xl p-4">
+              <div class="text-xs font-medium text-slate-500">Realtime Bridge</div>
+              <div class="mt-1 text-2xl font-bold ${rtOk ? "text-emerald-600" : "text-red-600"}">${rtOk ? "Online" : "Offline"}</div>
+              <div class="mt-1 text-xs text-slate-500">SSE: ${ov.realtime.sseClients ?? 0} • WS: ${ov.realtime.wsClients ?? 0}</div>
+            </div>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+              <h2 class="text-sm font-semibold text-slate-900">Audit Log Aktivitas Admin</h2>
+              <span class="text-xs text-slate-500">Sesi aktif</span>
+            </div>
+            <div class="divide-y divide-slate-100">
+              ${(ov.auditLogs || []).length === 0
+                ? `<div class="p-5 text-xs text-slate-500">Belum ada aktivitas pada sesi ini.</div>`
+                : ov.auditLogs.map((a) => `
+                  <div class="px-5 py-2.5 flex items-center justify-between text-xs gap-4">
+                    <div>
+                      <span class="font-semibold text-slate-800">${esc(a.actor)}</span>
+                      <span class="mx-1.5 px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[11px]">${esc(a.action)}</span>
+                      <span class="text-slate-600">${esc(a.target)}</span>
+                    </div>
+                    <span class="text-slate-400 shrink-0">${new Date(a.time).toLocaleString("id-ID")}</span>
+                  </div>
+                `).join("")}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderUsers() {
+      const q = state.searchUser.trim().toLowerCase();
+      const list = state.users.filter((u) =>
+        !q || u.username.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) || (u.name || "").toLowerCase().includes(q)
+      );
+      return `
+        <div class="space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <input id="user-search" type="search" value="${esc(state.searchUser)}" placeholder="Cari username atau email..." class="w-full sm:w-72 px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#1967d2]" />
+            <button data-action="open-create-user" class="px-4 py-2 bg-[#1967d2] hover:bg-[#1557b0] text-white text-sm font-semibold rounded-lg transition shrink-0">
+              + Tambah User
+            </button>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-xl overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 uppercase">
+                  <th class="px-4 py-3">User</th>
+                  <th class="px-4 py-3">Email</th>
+                  <th class="px-4 py-3">Status</th>
+                  <th class="px-4 py-3">Project</th>
+                  <th class="px-4 py-3 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${list.map((u) => {
+                  const active = u.status === 0;
+                  const isSelf = u.id === state.user.id;
+                  return `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="px-4 py-3 font-medium text-slate-900">
+                        <div class="flex items-center gap-2.5">
+                          <div class="w-7 h-7 rounded-full bg-blue-50 text-[#1967d2] border border-blue-200 flex items-center justify-center text-xs font-bold uppercase">${esc(u.username.slice(0, 2))}</div>
+                          <div>
+                            <div>${esc(u.username)} ${isSelf ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-50 text-[#1967d2] font-semibold ml-1">Anda</span>' : ""}</div>
+                            ${u.name ? `<div class="text-xs text-slate-500">${esc(u.name)}</div>` : ""}
+                          </div>
+                        </div>
+                      </td>
+                      <td class="px-4 py-3 text-slate-600">${esc(u.email)}</td>
+                      <td class="px-4 py-3">
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${active ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-red-50 text-red-700 border-red-200"}">
+                          ${active ? "Aktif" : "Nonaktif"}
+                        </span>
+                      </td>
+                      <td class="px-4 py-3 text-slate-600">${u.shared_projects} shared</td>
+                      <td class="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
+                        <button data-action="open-reset-pw" data-id="${u.id}" data-username="${esc(u.username)}" class="px-2.5 py-1 text-xs font-medium border border-slate-300 rounded-md hover:bg-slate-100">Reset PW</button>
+                        ${!isSelf ? `
+                          <button data-action="toggle-status" data-id="${u.id}" data-active="${active ? "0" : "1"}" class="px-2.5 py-1 text-xs font-medium border border-slate-300 rounded-md hover:bg-slate-100">
+                            ${active ? "Nonaktifkan" : "Aktifkan"}
+                          </button>
+                          <button data-action="delete-user" data-id="${u.id}" data-username="${esc(u.username)}" class="px-2.5 py-1 text-xs font-medium text-red-600 border border-red-200 rounded-md hover:bg-red-50">Hapus</button>
+                        ` : ""}
+                      </td>
+                    </tr>
+                  `;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderProjects() {
+      return `
+        <div class="space-y-4">
+          ${state.projects.length === 0
+            ? `<div class="bg-white border border-slate-200 rounded-xl p-6 text-sm text-slate-500">Belum ada project bersama.</div>`
+            : state.projects.map((p) => `
+              <div class="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h3 class="text-base font-bold text-slate-900">${esc(p.title)}</h3>
+                    <p class="text-xs text-slate-500">Owner: <b>${esc(p.owner_username || "-")}</b> • ${p.task_count} task (${p.open_tasks} aktif)</p>
+                  </div>
+                  <button data-action="open-add-member" data-id="${p.id}" data-title="${esc(p.title)}" class="px-3 py-1.5 bg-[#1967d2] hover:bg-[#1557b0] text-white text-xs font-semibold rounded-lg self-start">
+                    + Atur Member / Role
+                  </button>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  ${p.members.length === 0
+                    ? `<span class="text-xs text-slate-400">Belum ada member tambahan.</span>`
+                    : p.members.map((m) => `
+                      <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs ${PERM_BADGE[m.permission] || PERM_BADGE[0]}">
+                        <span class="font-semibold">${esc(m.username)}</span>
+                        <span>(${PERM_LABELS[m.permission] || "Read Only"})</span>
+                        <button data-action="remove-member" data-project="${p.id}" data-user="${m.user_id}" class="ml-1 text-slate-400 hover:text-red-600 font-bold" title="Keluarkan">×</button>
+                      </div>
+                    `).join("")}
+                </div>
+              </div>
+            `).join("")}
+        </div>
+      `;
+    }
+
+    function renderSystem() {
+      const ov = state.overview || { realtime: {} };
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+            <h3 class="text-sm font-bold text-slate-900">Integrasi Realtime & Desktop Notch</h3>
+            <p class="text-xs text-slate-600">Endpoint SSE & Webhook aktif untuk notifikasi real-time ke aplikasi desktop AKKarya Notch:</p>
+            <div class="space-y-2 text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg p-3">
+              <div><span class="text-slate-500">SSE Stream:</span> https://project-manajement.sir-l.web.id/realtime/events</div>
+              <div><span class="text-slate-500">WebSocket:</span> wss://project-manajement.sir-l.web.id/realtime/ws</div>
+              <div><span class="text-slate-500">Webhook URL:</span> http://realtime-bridge:3457/webhook</div>
+              <div><span class="text-slate-500">Health:</span> ${esc(ov.realtime?.status || "unknown")}</div>
+            </div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+            <h3 class="text-sm font-bold text-slate-900">Tautan Cepat</h3>
+            <div class="flex flex-col gap-2 text-sm">
+              <a href="/" target="_blank" class="px-3 py-2 border border-slate-200 rounded-lg hover:bg-slate-50 text-[#1967d2] font-medium">Buka Workspace Project Management ↗</a>
+              <a href="https://github.com/itzluthfi/project-manajemen/releases" target="_blank" class="px-3 py-2 border border-slate-200 rounded-lg hover:bg-slate-50 text-[#1967d2] font-medium">Download Desktop App (GitHub Releases) ↗</a>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderModal() {
+      if (!state.modal) return "";
+      const m = state.modal;
+      let inner = "";
+      if (m.type === "create-user") {
+        inner = `
+          <h3 class="text-base font-bold text-slate-900 mb-4">Tambah User Baru</h3>
+          <form id="modal-form" data-type="create-user" class="space-y-3">
+            <input name="username" required placeholder="Username (mis. budi)" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+            <input name="name" placeholder="Nama Lengkap (opsional)" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+            <input name="email" type="email" required placeholder="Email (mis. budi@akkarya.com)" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+            <input name="password" type="password" minlength="8" required placeholder="Password minimal 8 karakter" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" data-action="close-modal" class="px-3 py-1.5 text-sm border border-slate-300 rounded-lg">Batal</button>
+              <button type="submit" class="px-4 py-1.5 text-sm bg-[#1967d2] text-white font-semibold rounded-lg">Simpan</button>
+            </div>
+          </form>
+        `;
+      } else if (m.type === "reset-pw") {
+        inner = `
+          <h3 class="text-base font-bold text-slate-900 mb-1">Reset Password</h3>
+          <p class="text-xs text-slate-500 mb-4">User: <b>${esc(m.username)}</b></p>
+          <form id="modal-form" data-type="reset-pw" data-id="${m.id}" class="space-y-3">
+            <input name="password" type="password" minlength="8" required placeholder="Password baru minimal 8 karakter" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" data-action="close-modal" class="px-3 py-1.5 text-sm border border-slate-300 rounded-lg">Batal</button>
+              <button type="submit" class="px-4 py-1.5 text-sm bg-[#1967d2] text-white font-semibold rounded-lg">Update Password</button>
+            </div>
+          </form>
+        `;
+      } else if (m.type === "add-member") {
+        inner = `
+          <h3 class="text-base font-bold text-slate-900 mb-1">Atur Member & Role</h3>
+          <p class="text-xs text-slate-500 mb-4">Project: <b>${esc(m.title)}</b></p>
+          <form id="modal-form" data-type="add-member" data-id="${m.id}" class="space-y-3">
+            <select name="userId" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+              ${state.users.map((u) => `<option value="${u.id}">${esc(u.username)} (${esc(u.email)})</option>`).join("")}
+            </select>
+            <select name="permission" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+              <option value="1">Read & Write (Staff / Eksekutor)</option>
+              <option value="0">Read Only (Viewer / Pemantau)</option>
+              <option value="2">Admin (Kontrol Penuh Project)</option>
+            </select>
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" data-action="close-modal" class="px-3 py-1.5 text-sm border border-slate-300 rounded-lg">Batal</button>
+              <button type="submit" class="px-4 py-1.5 text-sm bg-[#1967d2] text-white font-semibold rounded-lg">Simpan Role</button>
+            </div>
+          </form>
+        `;
+      }
+      return `
+        <div class="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
+          <div class="w-full max-w-md bg-white border border-slate-200 rounded-2xl shadow-xl p-6">
+            ${inner}
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      const root = document.getElementById("app");
+      if (state.loading) {
+        root.innerHTML = `<div class="min-h-screen flex items-center justify-center text-sm text-slate-500">Memuat AKKarya Admin Panel...</div>`;
+        return;
+      }
+      if (!state.user) {
+        root.innerHTML = renderLogin();
+        document.getElementById("login-form").onsubmit = async (e) => {
+          e.preventDefault();
+          state.error = "";
+          const fd = new FormData(e.target);
+          try {
+            const res = await api("/auth/login", {
+              method: "POST",
+              body: JSON.stringify({ username: fd.get("username"), password: fd.get("password") }),
+            });
+            state.user = res.user;
+            await loadAll();
+            render();
+          } catch (err) {
+            state.error = err.message;
+            render();
+          }
+        };
+        return;
+      }
+
+      const navItems = [
+        { id: "overview", label: "Dashboard Overview" },
+        { id: "users", label: "Manajemen User" },
+        { id: "projects", label: "Project & Hak Akses" },
+        { id: "system", label: "Sistem & Realtime" },
+      ];
+
+      const content =
+        state.tab === "overview" ? renderOverview()
+        : state.tab === "users" ? renderUsers()
+        : state.tab === "projects" ? renderProjects()
+        : renderSystem();
+
+      root.innerHTML = `
+        <div class="min-h-screen flex bg-slate-50">
+          <!-- Sidebar -->
+          <aside class="${state.sidebarOpen ? "fixed inset-y-0 left-0 z-40" : "hidden"} md:flex md:w-64 md:flex-col bg-white border-r border-slate-200 w-64">
+            <div class="h-14 px-5 border-b border-slate-200 flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-lg bg-[#1967d2] text-white flex items-center justify-center font-bold text-sm">A</div>
+              <div>
+                <div class="text-sm font-bold text-slate-900 leading-tight">AKKarya Admin</div>
+                <div class="text-[11px] text-slate-500">Project Management</div>
+              </div>
+            </div>
+            <nav class="flex-1 p-3 space-y-1">
+              ${navItems.map((n) => `
+                <button data-nav="${n.id}" class="w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition ${state.tab === n.id ? "bg-blue-50 text-[#1967d2]" : "text-slate-600 hover:bg-slate-100"}">
+                  ${n.label}
+                </button>
+              `).join("")}
+            </nav>
+            <div class="p-3 border-t border-slate-200">
+              <button data-action="logout" class="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-red-600 hover:bg-red-50">
+                Keluar (${esc(state.user.username)})
+              </button>
+            </div>
+          </aside>
+
+          <!-- Main -->
+          <div class="flex-1 flex flex-col min-w-0">
+            <header class="h-14 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4">
+              <div class="flex items-center gap-3">
+                <button data-action="toggle-sidebar" class="md:hidden p-1.5 rounded-lg border border-slate-200 text-slate-600">☰</button>
+                <h1 class="text-sm sm:text-base font-bold text-slate-900">${navItems.find((n) => n.id === state.tab)?.label || ""}</h1>
+              </div>
+              <a href="/" class="px-3 py-1.5 text-xs font-semibold text-[#1967d2] bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100">
+                Buka Workspace ↗
+              </a>
+            </header>
+            <main class="flex-1 p-4 sm:p-6 max-w-6xl w-full mx-auto">
+              ${content}
+            </main>
+          </div>
+        </div>
+        ${renderModal()}
+        ${state.toast ? `<div class="fixed bottom-4 right-4 z-50 px-4 py-2.5 bg-slate-900 text-white text-xs font-medium rounded-xl shadow-lg">${esc(state.toast)}</div>` : ""}
+      `;
+
+      bindEvents();
+    }
+
+    function bindEvents() {
+      document.querySelectorAll("[data-nav]").forEach((el) => {
+        el.onclick = () => { state.tab = el.dataset.nav; state.sidebarOpen = false; render(); };
+      });
+      const searchEl = document.getElementById("user-search");
+      if (searchEl) {
+        searchEl.oninput = (e) => { state.searchUser = e.target.value; render(); document.getElementById("user-search")?.focus(); };
+      }
+      document.querySelectorAll("[data-action]").forEach((el) => {
+        el.onclick = async () => {
+          const act = el.dataset.action;
+          try {
+            if (act === "toggle-sidebar") { state.sidebarOpen = !state.sidebarOpen; render(); }
+            else if (act === "logout") { await api("/auth/logout", { method: "POST" }); state.user = null; render(); }
+            else if (act === "close-modal") { state.modal = null; render(); }
+            else if (act === "open-create-user") { state.modal = { type: "create-user" }; render(); }
+            else if (act === "open-reset-pw") { state.modal = { type: "reset-pw", id: el.dataset.id, username: el.dataset.username }; render(); }
+            else if (act === "open-add-member") { state.modal = { type: "add-member", id: el.dataset.id, title: el.dataset.title }; render(); }
+            else if (act === "toggle-status") {
+              await api(`/users/${el.dataset.id}/status`, { method: "PATCH", body: JSON.stringify({ active: el.dataset.active === "1" }) });
+              await loadAll(); showToast("Status user diperbarui.");
+            } else if (act === "delete-user") {
+              if (!confirm(`Hapus user ${el.dataset.username}?`)) return;
+              await api(`/users/${el.dataset.id}`, { method: "DELETE" });
+              await loadAll(); showToast("User dihapus.");
+            } else if (act === "remove-member") {
+              await api(`/projects/${el.dataset.project}/members/${el.dataset.user}`, { method: "DELETE" });
+              await loadAll(); showToast("Member dikeluarkan.");
+            }
+          } catch (err) {
+            showToast("Error: " + err.message);
+          }
+        };
+      });
+
+      const mf = document.getElementById("modal-form");
+      if (mf) {
+        mf.onsubmit = async (e) => {
+          e.preventDefault();
+          const fd = new FormData(mf);
+          const type = mf.dataset.type;
+          try {
+            if (type === "create-user") {
+              await api("/users", {
+                method: "POST",
+                body: JSON.stringify({ username: fd.get("username"), name: fd.get("name"), email: fd.get("email"), password: fd.get("password") }),
+              });
+              state.modal = null; await loadAll(); showToast("User baru berhasil dibuat.");
+            } else if (type === "reset-pw") {
+              await api(`/users/${mf.dataset.id}/reset-password`, {
+                method: "POST",
+                body: JSON.stringify({ password: fd.get("password") }),
+              });
+              state.modal = null; showToast("Password berhasil direset.");
+            } else if (type === "add-member") {
+              await api(`/projects/${mf.dataset.id}/members`, {
+                method: "POST",
+                body: JSON.stringify({ userId: Number(fd.get("userId")), permission: Number(fd.get("permission")) }),
+              });
+              state.modal = null; await loadAll(); showToast("Role member berhasil disimpan.");
+            }
+          } catch (err) {
+            showToast("Error: " + err.message);
+          }
+        };
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
