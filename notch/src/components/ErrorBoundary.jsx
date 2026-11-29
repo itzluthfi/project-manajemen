@@ -49,7 +49,7 @@ export default class ErrorBoundary extends React.Component {
             padding: "12px 18px",
             boxSizing: "border-box",
             gap: 8,
-            color: "#ffffff",
+            color: 'var(--island-text-color, #0f172a)',
             textAlign: "center",
             userSelect: "none"
           }}
@@ -64,7 +64,7 @@ export default class ErrorBoundary extends React.Component {
           <div
             style={{
               fontSize: 10,
-              color: "rgba(255, 255, 255, 0.55)",
+              color: "color-mix(in srgb, var(--island-text-color, #0f172a) 55%, transparent)",
               maxWidth: 380,
               overflow: "hidden",
               textOverflow: "ellipsis",
@@ -79,11 +79,11 @@ export default class ErrorBoundary extends React.Component {
               type="button"
               onClick={this.handleReset}
               style={{
-                background: "rgba(255, 255, 255, 0.12)",
-                border: "1px solid rgba(255, 255, 255, 0.18)",
+                background: "color-mix(in srgb, var(--island-text-color, #0f172a) 12%, transparent)",
+                border: "1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 18%, transparent)",
                 borderRadius: 6,
                 padding: "4px 10px",
-                color: "#ffffff",
+                color: 'var(--island-text-color, #0f172a)',
                 fontSize: 10.5,
                 fontWeight: 600,
                 cursor: "pointer",

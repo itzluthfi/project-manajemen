@@ -585,7 +585,7 @@ export default function AppLauncher({
           background: "linear-gradient(145deg, #1d2734 0%, #10161e 55%, #080b10 100%)",
           boxShadow: `
             0 10px 22px rgba(0, 0, 0, 0.85),
-            inset 0 1.5px 2px rgba(255, 255, 255, 0.16),
+            inset 0 1.5px 2px color-mix(in srgb, var(--island-text-color, #0f172a) 16%, transparent),
             inset 0 -2px 4px rgba(0, 0, 0, 0.9)
           `,
           flexShrink: 0,
@@ -645,7 +645,7 @@ export default function AppLauncher({
                   padding: "2px",
                   display: "flex",
                   alignItems: "center",
-                  color: isReindexing ? "#38bdf8" : "rgba(255, 255, 255, 0.45)"
+                  color: isReindexing ? "#38bdf8" : "color-mix(in srgb, var(--island-text-color, #0f172a) 45%, transparent)"
                 }}
               >
                 <RefreshCw size={11} className={isReindexing ? "spin-anim" : ""} />
@@ -660,7 +660,7 @@ export default function AppLauncher({
                   alignItems: "center",
                   gap: 5,
                   background: "#07090d",
-                  border: "1px solid rgba(255, 255, 255, 0.07)",
+                  border: "1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 7%, transparent)",
                   boxShadow: "inset 0 2px 5px rgba(0, 0, 0, 0.9)",
                   padding: "2.5px 6px",
                   borderRadius: 6,
@@ -684,7 +684,7 @@ export default function AppLauncher({
             )}
 
             {/* Catalog & Window Counts */}
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9, color: "rgba(255, 255, 255, 0.48)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9, color: "color-mix(in srgb, var(--island-text-color, #0f172a) 48%, transparent)" }}>
               <span>{Array.isArray(catalog) ? catalog.length : 0} apps</span>
               <span>{Array.isArray(runningWindows) ? runningWindows.length : 0} windows</span>
             </div>
@@ -722,7 +722,7 @@ export default function AppLauncher({
                       ? "1px solid rgba(56, 189, 248, 0.42)"
                       : "1px solid transparent",
                     boxShadow: isActive
-                      ? "0 3px 8px rgba(0, 0, 0, 0.75), inset 0 1px 1px rgba(255, 255, 255, 0.16)"
+                      ? "0 3px 8px rgba(0, 0, 0, 0.75), inset 0 1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 16%, transparent)"
                       : "none",
                     color: isActive ? "#38bdf8" : "rgba(255, 255, 255, 0.62)",
                     fontSize: 10.5,
@@ -791,7 +791,7 @@ export default function AppLauncher({
               background: "transparent",
               border: "none",
               outline: "none",
-              color: "#ffffff",
+              color: 'var(--island-text-color, #0f172a)',
               fontSize: 11.5,
               fontWeight: 500,
               fontFamily: iosFontStack
@@ -801,7 +801,7 @@ export default function AppLauncher({
             <button
               type="button"
               onClick={() => { setQuery(""); searchInputRef.current?.focus(); }}
-              style={{ background: "transparent", border: "none", color: "rgba(255, 255, 255, 0.45)", cursor: "pointer", padding: 0 }}
+              style={{ background: "transparent", border: "none", color: "color-mix(in srgb, var(--island-text-color, #0f172a) 45%, transparent)", cursor: "pointer", padding: 0 }}
             >
               <X size={13} />
             </button>
@@ -856,7 +856,7 @@ export default function AppLauncher({
                 alignItems: "center",
                 justifyContent: "center",
                 gap: 6,
-                color: "rgba(255, 255, 255, 0.42)",
+                color: "color-mix(in srgb, var(--island-text-color, #0f172a) 42%, transparent)",
                 fontSize: 11
               }}
             >
@@ -893,10 +893,10 @@ export default function AppLauncher({
                       : "linear-gradient(180deg, #161822 0%, #0e1017 100%)",
                     border: isSelected
                       ? "1px solid rgba(56, 189, 248, 0.45)"
-                      : "1px solid rgba(255, 255, 255, 0.07)",
+                      : "1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 7%, transparent)",
                     boxShadow: isSelected
-                      ? "0 4px 12px rgba(0, 0, 0, 0.8), inset 0 1px 1px rgba(255, 255, 255, 0.16)"
-                      : "0 3px 8px rgba(0, 0, 0, 0.65), inset 0 1px 1px rgba(255, 255, 255, 0.08)",
+                      ? "0 4px 12px rgba(0, 0, 0, 0.8), inset 0 1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 16%, transparent)"
+                      : "0 3px 8px rgba(0, 0, 0, 0.65), inset 0 1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)",
                     cursor: "pointer",
                     transition: "all 0.12s ease"
                   }}
@@ -910,7 +910,7 @@ export default function AppLauncher({
                         height: 25,
                         borderRadius: 7,
                         background: "#07090d",
-                        border: "1px solid rgba(255, 255, 255, 0.08)",
+                        border: "1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)",
                         boxShadow: "inset 0 2px 5px rgba(0, 0, 0, 0.9)",
                         display: "flex",
                         alignItems: "center",
@@ -941,7 +941,7 @@ export default function AppLauncher({
                         style={{
                           fontSize: 11.5,
                           fontWeight: 600,
-                          color: "#ffffff",
+                          color: 'var(--island-text-color, #0f172a)',
                           whiteSpace: "nowrap",
                           overflow: "hidden",
                           textOverflow: "ellipsis"
@@ -952,7 +952,7 @@ export default function AppLauncher({
                       <span
                         style={{
                           fontSize: 9.5,
-                          color: "rgba(255, 255, 255, 0.42)",
+                          color: "color-mix(in srgb, var(--island-text-color, #0f172a) 42%, transparent)",
                           whiteSpace: "nowrap",
                           overflow: "hidden",
                           textOverflow: "ellipsis"
@@ -1027,8 +1027,8 @@ export default function AppLauncher({
                           onClick={(e) => handleOpenEditWorkspace(item, e)}
                           title="Configure / Edit workspace"
                           style={{
-                            background: "rgba(255, 255, 255, 0.08)",
-                            border: "1px solid rgba(255, 255, 255, 0.1)",
+                            background: "color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)",
+                            border: "1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 10%, transparent)",
                             borderRadius: 5,
                             padding: "3px 5px",
                             color: "rgba(255, 255, 255, 0.7)",
@@ -1078,7 +1078,7 @@ export default function AppLauncher({
                             padding: "3px",
                             display: "flex",
                             alignItems: "center",
-                            color: quickAddMenu?.item?.id === item.id ? "#38bdf8" : "rgba(255, 255, 255, 0.35)"
+                            color: quickAddMenu?.item?.id === item.id ? "#38bdf8" : "color-mix(in srgb, var(--island-text-color, #0f172a) 35%, transparent)"
                           }}
                         >
                           <FolderPlus size={13} />
@@ -1102,7 +1102,7 @@ export default function AppLauncher({
                               boxShadow: "0 8px 20px rgba(0,0,0,0.85)"
                             }}
                           >
-                            <span style={{ fontSize: 9, color: "rgba(255, 255, 255, 0.45)", padding: "3px 6px", fontWeight: 700, textTransform: "uppercase" }}>
+                            <span style={{ fontSize: 9, color: "color-mix(in srgb, var(--island-text-color, #0f172a) 45%, transparent)", padding: "3px 6px", fontWeight: 700, textTransform: "uppercase" }}>
                               Add to Workspace
                             </span>
                             {workspaces.map(ws => (
@@ -1115,7 +1115,7 @@ export default function AppLauncher({
                                   border: "none",
                                   borderRadius: 4,
                                   padding: "4px 6px",
-                                  color: "#ffffff",
+                                  color: 'var(--island-text-color, #0f172a)',
                                   fontSize: 10.5,
                                   cursor: "pointer",
                                   textAlign: "left",
@@ -1123,7 +1123,7 @@ export default function AppLauncher({
                                   alignItems: "center",
                                   gap: 6
                                 }}
-                                onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.08)"; }}
+                                onMouseEnter={(e) => { e.currentTarget.style.background = "color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)"; }}
                                 onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
                               >
                                 <span style={{ width: 6, height: 6, borderRadius: "50%", background: ws.color || "#38bdf8" }} />
@@ -1143,7 +1143,7 @@ export default function AppLauncher({
                             padding: "3px",
                             display: "flex",
                             alignItems: "center",
-                            color: isFav ? "#eab308" : "rgba(255, 255, 255, 0.28)"
+                            color: isFav ? "#eab308" : "color-mix(in srgb, var(--island-text-color, #0f172a) 28%, transparent)"
                           }}
                         >
                           <Star size={13} fill={isFav ? "#eab308" : "none"} />
@@ -1172,7 +1172,7 @@ export default function AppLauncher({
             padding: "4px 10px",
             fontSize: 10,
             fontWeight: 600,
-            color: "#ffffff",
+            color: 'var(--island-text-color, #0f172a)',
             boxShadow: "0 4px 12px rgba(0, 0, 0, 0.5)",
             zIndex: 100,
             pointerEvents: "none"
@@ -1203,7 +1203,7 @@ export default function AppLauncher({
             style={{
               width: 360,
               background: "#111827",
-              border: "1px solid rgba(255, 255, 255, 0.15)",
+              border: "1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 15%, transparent)",
               borderRadius: 12,
               padding: 14,
               display: "flex",
@@ -1215,14 +1215,14 @@ export default function AppLauncher({
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <span style={{ width: 8, height: 8, borderRadius: "50%", background: launchPreviewModal.color || "#38bdf8" }} />
-                <span style={{ fontSize: 13, fontWeight: 700, color: "#ffffff" }}>
+                <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--island-text-color, #0f172a)' }}>
                   Launch {launchPreviewModal.name}?
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setLaunchPreviewModal(null)}
-                style={{ background: "transparent", border: "none", color: "rgba(255, 255, 255, 0.5)", cursor: "pointer" }}
+                style={{ background: "transparent", border: "none", color: "color-mix(in srgb, var(--island-text-color, #0f172a) 50%, transparent)", cursor: "pointer" }}
               >
                 <X size={14} />
               </button>
@@ -1257,11 +1257,11 @@ export default function AppLauncher({
                 type="button"
                 onClick={() => setLaunchPreviewModal(null)}
                 style={{
-                  background: "rgba(255, 255, 255, 0.1)",
+                  background: "color-mix(in srgb, var(--island-text-color, #0f172a) 10%, transparent)",
                   border: "none",
                   borderRadius: 6,
                   padding: "5px 10px",
-                  color: "#ffffff",
+                  color: 'var(--island-text-color, #0f172a)',
                   fontSize: 11,
                   fontWeight: 600,
                   cursor: "pointer"
@@ -1316,7 +1316,7 @@ export default function AppLauncher({
               width: 400,
               maxHeight: "94%",
               background: "#0f172a",
-              border: "1px solid rgba(255, 255, 255, 0.16)",
+              border: "1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 16%, transparent)",
               borderRadius: 12,
               padding: 12,
               display: "flex",
@@ -1330,14 +1330,14 @@ export default function AppLauncher({
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <span style={{ width: 8, height: 8, borderRadius: "50%", background: workspaceModal.ws.color || "#38bdf8" }} />
-                <span style={{ fontSize: 12.5, fontWeight: 700, color: "#ffffff" }}>
+                <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--island-text-color, #0f172a)' }}>
                   {workspaceModal.mode === "create" ? "Create Workspace" : "Edit Workspace"}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setWorkspaceModal(null)}
-                style={{ background: "transparent", border: "none", color: "rgba(255, 255, 255, 0.5)", cursor: "pointer", padding: 2 }}
+                style={{ background: "transparent", border: "none", color: "color-mix(in srgb, var(--island-text-color, #0f172a) 50%, transparent)", cursor: "pointer", padding: 2 }}
               >
                 <X size={14} />
               </button>
@@ -1347,7 +1347,7 @@ export default function AppLauncher({
             <div className="launcher-scrollable" style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 8, paddingRight: 2 }}>
               {/* Workspace Name Input */}
               <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                <label style={{ fontSize: 9.5, color: "rgba(255, 255, 255, 0.5)", fontWeight: 600, textTransform: "uppercase" }}>
+                <label style={{ fontSize: 9.5, color: "color-mix(in srgb, var(--island-text-color, #0f172a) 50%, transparent)", fontWeight: 600, textTransform: "uppercase" }}>
                   Workspace Name
                 </label>
                 <input
@@ -1362,11 +1362,11 @@ export default function AppLauncher({
                   }}
                   placeholder="e.g. Creative Studio, Gaming, Finance"
                   style={{
-                    background: "rgba(255, 255, 255, 0.06)",
-                    border: "1px solid rgba(255, 255, 255, 0.12)",
+                    background: "color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)",
+                    border: "1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 12%, transparent)",
                     borderRadius: 6,
                     padding: "5px 8px",
-                    color: "#ffffff",
+                    color: 'var(--island-text-color, #0f172a)',
                     fontSize: 11.5,
                     outline: "none"
                   }}
@@ -1375,7 +1375,7 @@ export default function AppLauncher({
 
               {/* Accent Color Selection */}
               <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                <label style={{ fontSize: 9.5, color: "rgba(255, 255, 255, 0.5)", fontWeight: 600, textTransform: "uppercase" }}>
+                <label style={{ fontSize: 9.5, color: "color-mix(in srgb, var(--island-text-color, #0f172a) 50%, transparent)", fontWeight: 600, textTransform: "uppercase" }}>
                   Accent Color
                 </label>
                 <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
@@ -1406,10 +1406,10 @@ export default function AppLauncher({
               {/* Launch Profile Items */}
               <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                  <label style={{ fontSize: 9.5, color: "rgba(255, 255, 255, 0.5)", fontWeight: 600, textTransform: "uppercase" }}>
+                  <label style={{ fontSize: 9.5, color: "color-mix(in srgb, var(--island-text-color, #0f172a) 50%, transparent)", fontWeight: 600, textTransform: "uppercase" }}>
                     Launch Profile ({workspaceModal.ws.launchProfile?.length || 0} items)
                   </label>
-                  <span style={{ fontSize: 8.5, color: "rgba(255, 255, 255, 0.4)" }}>Auto-launched together</span>
+                  <span style={{ fontSize: 8.5, color: "color-mix(in srgb, var(--island-text-color, #0f172a) 40%, transparent)" }}>Auto-launched together</span>
                 </div>
 
                 <div
@@ -1425,7 +1425,7 @@ export default function AppLauncher({
                   }}
                 >
                   {(workspaceModal.ws.launchProfile || []).length === 0 ? (
-                    <span style={{ fontSize: 9.5, color: "rgba(255, 255, 255, 0.35)", textAlign: "center", padding: "6px 0" }}>
+                    <span style={{ fontSize: 9.5, color: "color-mix(in srgb, var(--island-text-color, #0f172a) 35%, transparent)", textAlign: "center", padding: "6px 0" }}>
                       No apps or links added yet. Add below!
                     </span>
                   ) : (
@@ -1438,7 +1438,7 @@ export default function AppLauncher({
                           justifyContent: "space-between",
                           padding: "3px 6px",
                           borderRadius: 4,
-                          background: "rgba(255, 255, 255, 0.04)"
+                          background: "color-mix(in srgb, var(--island-text-color, #0f172a) 4%, transparent)"
                         }}
                       >
                         <div style={{ display: "flex", alignItems: "center", gap: 5, overflow: "hidden", flex: 1 }}>
@@ -1447,10 +1447,10 @@ export default function AppLauncher({
                           ) : (
                             <Monitor size={11} color="#a78bfa" style={{ flexShrink: 0 }} />
                           )}
-                          <span style={{ fontSize: 10, color: "#ffffff", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          <span style={{ fontSize: 10, color: 'var(--island-text-color, #0f172a)', fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                             {target.name}
                           </span>
-                          <span style={{ fontSize: 8.5, color: "rgba(255, 255, 255, 0.35)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          <span style={{ fontSize: 8.5, color: "color-mix(in srgb, var(--island-text-color, #0f172a) 35%, transparent)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                             {target.target}
                           </span>
                         </div>
@@ -1480,8 +1480,8 @@ export default function AppLauncher({
                     type="button"
                     onClick={() => setWorkspaceModal(prev => ({ ...prev, appPickerOpen: !prev.appPickerOpen }))}
                     style={{
-                      background: workspaceModal.appPickerOpen ? "rgba(56, 189, 248, 0.2)" : "rgba(255, 255, 255, 0.06)",
-                      border: "1px solid rgba(255, 255, 255, 0.12)",
+                      background: workspaceModal.appPickerOpen ? "rgba(56, 189, 248, 0.2)" : "color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)",
+                      border: "1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 12%, transparent)",
                       borderRadius: 5,
                       padding: "4px 8px",
                       color: "#38bdf8",
@@ -1503,7 +1503,7 @@ export default function AppLauncher({
                     <div
                       style={{
                         background: "rgba(0, 0, 0, 0.45)",
-                        border: "1px solid rgba(255, 255, 255, 0.12)",
+                        border: "1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 12%, transparent)",
                         borderRadius: 6,
                         padding: 6,
                         display: "flex",
@@ -1520,11 +1520,11 @@ export default function AppLauncher({
                         }}
                         placeholder="Search apps to add..."
                         style={{
-                          background: "rgba(255, 255, 255, 0.08)",
+                          background: "color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)",
                           border: "none",
                           borderRadius: 4,
                           padding: "3px 6px",
-                          color: "#ffffff",
+                          color: 'var(--island-text-color, #0f172a)',
                           fontSize: 10,
                           outline: "none"
                         }}
@@ -1564,7 +1564,7 @@ export default function AppLauncher({
                                 border: "none",
                                 borderRadius: 3,
                                 padding: "3px 6px",
-                                color: "#ffffff",
+                                color: 'var(--island-text-color, #0f172a)',
                                 fontSize: 9.5,
                                 textAlign: "left",
                                 cursor: "pointer",
@@ -1572,7 +1572,7 @@ export default function AppLauncher({
                                 alignItems: "center",
                                 gap: 6
                               }}
-                              onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(255, 255, 255, 0.08)"; }}
+                              onMouseEnter={(e) => { e.currentTarget.style.background = "color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)"; }}
                               onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
                             >
                               <ChevronRight size={9} color="#38bdf8" />
@@ -1595,11 +1595,11 @@ export default function AppLauncher({
                       }}
                       style={{
                         width: "35%",
-                        background: "rgba(255, 255, 255, 0.06)",
-                        border: "1px solid rgba(255, 255, 255, 0.1)",
+                        background: "color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)",
+                        border: "1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 10%, transparent)",
                         borderRadius: 5,
                         padding: "3px 6px",
-                        color: "#ffffff",
+                        color: 'var(--island-text-color, #0f172a)',
                         fontSize: 10,
                         outline: "none"
                       }}
@@ -1614,11 +1614,11 @@ export default function AppLauncher({
                       }}
                       style={{
                         flex: 1,
-                        background: "rgba(255, 255, 255, 0.06)",
-                        border: "1px solid rgba(255, 255, 255, 0.1)",
+                        background: "color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)",
+                        border: "1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 10%, transparent)",
                         borderRadius: 5,
                         padding: "3px 6px",
-                        color: "#ffffff",
+                        color: 'var(--island-text-color, #0f172a)',
                         fontSize: 10,
                         outline: "none"
                       }}
@@ -1654,7 +1654,7 @@ export default function AppLauncher({
                         }));
                       }}
                       style={{
-                        background: "rgba(255, 255, 255, 0.08)",
+                        background: "color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)",
                         border: "none",
                         borderRadius: 5,
                         padding: "3px 8px",
@@ -1699,11 +1699,11 @@ export default function AppLauncher({
                   type="button"
                   onClick={() => setWorkspaceModal(null)}
                   style={{
-                    background: "rgba(255, 255, 255, 0.08)",
+                    background: "color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)",
                     border: "none",
                     borderRadius: 6,
                     padding: "4px 10px",
-                    color: "#ffffff",
+                    color: 'var(--island-text-color, #0f172a)',
                     fontSize: 10.5,
                     cursor: "pointer"
                   }}

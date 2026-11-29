@@ -122,7 +122,7 @@ function renderFileVisual(itemOrExt, isFolderParam, iconDataUrlParam, thumbnailD
         height: 46,
         borderRadius: 12,
         background: isPdf ? "#ffffff" : "#14151b",
-        border: isPdf ? "1.5px solid rgba(239, 68, 68, 0.4)" : "1.5px solid rgba(255, 255, 255, 0.16)",
+        border: isPdf ? "1.5px solid rgba(239, 68, 68, 0.4)" : "1.5px solid color-mix(in srgb, var(--island-text-color, #0f172a) 16%, transparent)",
         boxShadow: isPdf ? "0 4px 12px rgba(239, 68, 68, 0.25)" : "0 4px 12px rgba(0,0,0,0.5)",
         position: "relative",
         overflow: "hidden",
@@ -149,12 +149,12 @@ function renderFileVisual(itemOrExt, isFolderParam, iconDataUrlParam, thumbnailD
           right: 2,
           background: isPdf ? "rgba(220, 38, 38, 0.95)" : "rgba(10, 14, 23, 0.85)",
           backdropFilter: "blur(4px)",
-          color: "#ffffff",
+          color: 'var(--island-text-color, #0f172a)',
           fontSize: 7.5,
           fontWeight: 800,
           padding: "1px 3.5px",
           borderRadius: 4,
-          border: isPdf ? "0.5px solid rgba(255,255,255,0.4)" : "0.5px solid rgba(56, 189, 248, 0.35)",
+          border: isPdf ? "0.5px solid color-mix(in srgb, var(--island-text-color, #0f172a) 40%, transparent)" : "0.5px solid rgba(56, 189, 248, 0.35)",
           lineHeight: 1,
           letterSpacing: "0.2px",
           textTransform: "uppercase"
@@ -178,7 +178,7 @@ function renderFileVisual(itemOrExt, isFolderParam, iconDataUrlParam, thumbnailD
         justifyContent: "center",
         boxShadow: "0 4px 12px rgba(245, 158, 11, 0.35), inset 0 1px 1px rgba(255,255,255,0.45)"
       }}>
-        <Folder size={24} color="#fff" fill="rgba(255,255,255,0.22)" />
+        <Folder size={24} color="#fff" fill="color-mix(in srgb, var(--island-text-color, #0f172a) 22%, transparent)" />
       </div>
     );
   }
@@ -719,7 +719,7 @@ export default function Shelf({ accentColor = "#38bdf8" }) {
           <span style={{
             fontSize: 15,
             fontWeight: 700,
-            color: "#ffffff",
+            color: 'var(--island-text-color, #0f172a)',
             letterSpacing: "-0.01em",
             textShadow: "0 1px 3px rgba(0,0,0,0.5)"
           }}>
@@ -733,8 +733,8 @@ export default function Shelf({ accentColor = "#38bdf8" }) {
             onPointerDown={(e) => e.stopPropagation()}
             title="Add files to Shelf"
             style={{
-              background: "rgba(255, 255, 255, 0.1)",
-              border: "1px solid rgba(255, 255, 255, 0.12)",
+              background: "color-mix(in srgb, var(--island-text-color, #0f172a) 10%, transparent)",
+              border: "1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 12%, transparent)",
               color: "#e5e7eb",
               borderRadius: 999,
               padding: "2px 10px",
@@ -750,9 +750,9 @@ export default function Shelf({ accentColor = "#38bdf8" }) {
               e.currentTarget.style.borderColor = "rgba(56, 189, 248, 0.45)";
             }}
             onMouseLeave={(e) => {
-              e.currentTarget.style.background = "rgba(255, 255, 255, 0.1)";
+              e.currentTarget.style.background = "color-mix(in srgb, var(--island-text-color, #0f172a) 10%, transparent)";
               e.currentTarget.style.color = "#e5e7eb";
-              e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.12)";
+              e.currentTarget.style.borderColor = "color-mix(in srgb, var(--island-text-color, #0f172a) 12%, transparent)";
             }}
           >
             + Add
@@ -766,8 +766,8 @@ export default function Shelf({ accentColor = "#38bdf8" }) {
               onClick={handleClear}
               onPointerDown={(e) => e.stopPropagation()}
               style={{
-                background: "rgba(255, 255, 255, 0.08)",
-                border: "1px solid rgba(255, 255, 255, 0.08)",
+                background: "color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)",
+                border: "1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)",
                 color: "#9ca3af",
                 borderRadius: 999,
                 padding: "2px 10px",
@@ -783,9 +783,9 @@ export default function Shelf({ accentColor = "#38bdf8" }) {
                 e.currentTarget.style.borderColor = "rgba(239, 68, 68, 0.3)";
               }}
               onMouseLeave={(e) => {
-                e.currentTarget.style.background = "rgba(255, 255, 255, 0.08)";
+                e.currentTarget.style.background = "color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)";
                 e.currentTarget.style.color = "#9ca3af";
-                e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.08)";
+                e.currentTarget.style.borderColor = "color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)";
               }}
             >
               Clear
@@ -808,7 +808,7 @@ export default function Shelf({ accentColor = "#38bdf8" }) {
             width: 8,
             height: 8,
             borderRadius: "50%",
-            background: hasItems ? "#10b981" : "rgba(255,255,255,0.25)",
+            background: hasItems ? "#10b981" : "color-mix(in srgb, var(--island-text-color, #0f172a) 25%, transparent)",
             boxShadow: hasItems ? "0 0 8px rgba(16, 185, 129, 0.65)" : "none"
           }} />
           <span style={{ fontSize: 11.5, color: "#9ca3af", fontWeight: 500 }}>
@@ -843,7 +843,7 @@ export default function Shelf({ accentColor = "#38bdf8" }) {
               height: 28,
               borderRadius: "50%",
               background: "rgba(15, 23, 42, 0.88)",
-              border: "1px solid rgba(255, 255, 255, 0.22)",
+              border: "1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 22%, transparent)",
               backdropFilter: "blur(8px)",
               color: "#ffffff",
               display: "flex",
@@ -860,7 +860,7 @@ export default function Shelf({ accentColor = "#38bdf8" }) {
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.background = "rgba(15, 23, 42, 0.88)";
-              e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.22)";
+              e.currentTarget.style.borderColor = "color-mix(in srgb, var(--island-text-color, #0f172a) 22%, transparent)";
             }}
           >
             <ChevronLeft size={16} strokeWidth={2.5} />
@@ -882,7 +882,7 @@ export default function Shelf({ accentColor = "#38bdf8" }) {
               height: 28,
               borderRadius: "50%",
               background: "rgba(15, 23, 42, 0.88)",
-              border: "1px solid rgba(255, 255, 255, 0.22)",
+              border: "1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 22%, transparent)",
               backdropFilter: "blur(8px)",
               color: "#ffffff",
               display: "flex",
@@ -899,7 +899,7 @@ export default function Shelf({ accentColor = "#38bdf8" }) {
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.background = "rgba(15, 23, 42, 0.88)";
-              e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.22)";
+              e.currentTarget.style.borderColor = "color-mix(in srgb, var(--island-text-color, #0f172a) 22%, transparent)";
             }}
           >
             <ChevronRight size={16} strokeWidth={2.5} />
@@ -950,9 +950,9 @@ export default function Shelf({ accentColor = "#38bdf8" }) {
                     height: 92,
                     borderRadius: 14,
                     background: isHovered 
-                      ? "linear-gradient(180deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.03) 100%)" 
+                      ? "linear-gradient(180deg, color-mix(in srgb, var(--island-text-color, #0f172a) 10%, transparent) 0%, color-mix(in srgb, var(--island-text-color, #0f172a) 3%, transparent) 100%)" 
                       : "transparent",
-                    border: isHovered ? "1px solid rgba(255, 255, 255, 0.16)" : "1px solid transparent",
+                    border: isHovered ? "1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 16%, transparent)" : "1px solid transparent",
                     display: "flex",
                     flexDirection: "column",
                     alignItems: "center",
@@ -1048,7 +1048,7 @@ export default function Shelf({ accentColor = "#38bdf8" }) {
             initial={{ opacity: 0.85 }}
             animate={{ 
               opacity: 1,
-              borderColor: isDragOver ? accentColor : "rgba(255, 255, 255, 0.18)",
+              borderColor: isDragOver ? accentColor : "color-mix(in srgb, var(--island-text-color, #0f172a) 18%, transparent)",
               backgroundColor: isDragOver 
                 ? (hasItems ? "rgba(10, 14, 22, 0.78)" : "rgba(56, 189, 248, 0.08)") 
                 : "rgba(18, 19, 24, 0.4)"
@@ -1066,7 +1066,7 @@ export default function Shelf({ accentColor = "#38bdf8" }) {
               width: "100%",
               height: "100%",
               borderRadius: 16,
-              border: `1.5px dashed ${isDragOver ? accentColor : "rgba(255, 255, 255, 0.18)"}`,
+              border: `1.5px dashed ${isDragOver ? accentColor : "color-mix(in srgb, var(--island-text-color, #0f172a) 18%, transparent)"}`,
               display: "flex",
               flexDirection: "column",
               alignItems: "center",

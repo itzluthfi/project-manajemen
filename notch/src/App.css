@@ -131,7 +131,8 @@ body {
   will-change: transform;
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
-  background-color: #000000;
+  background-color: var(--island-bg-color, #ffffff);
+  color: var(--island-text-color, #0f172a);
 }
 
 #Island input,
@@ -1594,4 +1595,72 @@ label {
 @keyframes spin-kf {
   100% { transform: rotate(360deg); }
 }
+
+/* Light Theme Overrides (Vikunja-matched default light UI) */
+#Island[data-theme="light"] .shelf-scrollable {
+  scrollbar-color: rgba(15, 23, 42, 0.35) rgba(15, 23, 42, 0.06) !important;
+}
+
+#Island[data-theme="light"] .shelf-scrollable::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.06) !important;
+}
+
+#Island[data-theme="light"] .shelf-scrollable::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.3) !important;
+}
+
+#Island[data-theme="light"] .notification-filter-pill {
+  background: rgba(15, 23, 42, 0.05);
+  border-color: rgba(15, 23, 42, 0.1);
+}
+
+#Island[data-theme="light"] .notification-filter-pill:hover {
+  background: rgba(15, 23, 42, 0.09);
+}
+
+#Island[data-theme="light"] .notification-filter-pill.active {
+  background: rgba(25, 103, 210, 0.12);
+  border-color: rgba(25, 103, 210, 0.35);
+  color: #1967d2;
+}
+
+#Island[data-theme="light"] .notification-badge-count {
+  background: rgba(15, 23, 42, 0.12);
+}
+
+#Island[data-theme="light"] .notification-header-btn:hover {
+  background: rgba(15, 23, 42, 0.08);
+}
+
+#Island[data-theme="light"] .notification-reply-input {
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.14);
+  color: #0f172a;
+}
+
+#Island[data-theme="light"] .notification-reply-input:focus {
+  background: #ffffff;
+  border-color: #1967d2;
+}
+
+#Island[data-theme="light"] .notification-action-btn {
+  background: rgba(15, 23, 42, 0.06);
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+#Island[data-theme="light"] .notification-action-btn:hover {
+  background: rgba(15, 23, 42, 0.12);
+}
+
+#Island[data-theme="light"] .notification-undo-toast {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.14);
+  color: #0f172a;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+}
+
+#Island[data-theme="light"] .settings-update-changelog {
+  background: rgba(15, 23, 42, 0.04);
+}
+
 

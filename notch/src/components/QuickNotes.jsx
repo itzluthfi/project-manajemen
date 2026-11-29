@@ -572,7 +572,7 @@ export default function QuickNotes({
           background: "linear-gradient(145deg, #1a2a24 0%, #0f1815 55%, #070b0a 100%)",
           boxShadow: `
             0 10px 22px rgba(0, 0, 0, 0.85),
-            inset 0 1.5px 2px rgba(255, 255, 255, 0.16),
+            inset 0 1.5px 2px color-mix(in srgb, var(--island-text-color, #0f172a) 16%, transparent),
             inset 0 -2px 4px rgba(0, 0, 0, 0.9)
           `,
           flexShrink: 0,
@@ -638,7 +638,7 @@ export default function QuickNotes({
                     : "linear-gradient(180deg, #1f242c 0%, #13171d 100%)",
                   border: viewMode === "composer"
                     ? "1px solid rgba(16, 185, 129, 0.42)"
-                    : "1px solid rgba(255, 255, 255, 0.14)",
+                    : "1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 14%, transparent)",
                   boxShadow: "0 2px 5px rgba(0,0,0,0.7), inset 0 1px 1px rgba(255,255,255,0.14)",
                   borderRadius: 6,
                   padding: "2.5px 6px",
@@ -691,7 +691,7 @@ export default function QuickNotes({
             </button>
 
             {/* Stats Bar */}
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9, color: "rgba(255, 255, 255, 0.48)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9, color: "color-mix(in srgb, var(--island-text-color, #0f172a) 48%, transparent)" }}>
               <span>{Array.isArray(notes) ? notes.length : 0} notes</span>
               <span>{Array.isArray(tags) ? tags.length : 0} tags</span>
             </div>
@@ -729,7 +729,7 @@ export default function QuickNotes({
                       ? "1px solid rgba(16, 185, 129, 0.42)"
                       : "1px solid transparent",
                     boxShadow: isActive
-                      ? "0 3px 8px rgba(0, 0, 0, 0.75), inset 0 1px 1px rgba(255, 255, 255, 0.15)"
+                      ? "0 3px 8px rgba(0, 0, 0, 0.75), inset 0 1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 15%, transparent)"
                       : "none",
                     color: isActive ? "#34d399" : "rgba(255, 255, 255, 0.62)",
                     fontSize: 10.5,
@@ -746,8 +746,8 @@ export default function QuickNotes({
                       fontSize: 9,
                       padding: "1px 5px",
                       borderRadius: 10,
-                      background: isActive ? "rgba(52, 211, 153, 0.2)" : "rgba(255, 255, 255, 0.08)",
-                      color: isActive ? "#34d399" : "rgba(255, 255, 255, 0.45)",
+                      background: isActive ? "rgba(52, 211, 153, 0.2)" : "color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)",
+                      color: isActive ? "#34d399" : "color-mix(in srgb, var(--island-text-color, #0f172a) 45%, transparent)",
                       fontWeight: 700
                     }}
                   >
@@ -762,7 +762,7 @@ export default function QuickNotes({
           {Array.isArray(tags) && tags.length > 0 && (
             <div style={{ display: "flex", flexDirection: "column", gap: 3, marginTop: 2, paddingBottom: 4, flexShrink: 0 }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "1px 4px" }}>
-                <span style={{ fontSize: 9, fontWeight: 800, color: "rgba(255, 255, 255, 0.42)", textTransform: "uppercase", letterSpacing: "0.5px" }}>
+                <span style={{ fontSize: 9, fontWeight: 800, color: "color-mix(in srgb, var(--island-text-color, #0f172a) 42%, transparent)", textTransform: "uppercase", letterSpacing: "0.5px" }}>
                   Tags
                 </span>
                 {selectedTag && (
@@ -798,7 +798,7 @@ export default function QuickNotes({
                           : "#070a09",
                         border: isSelected
                           ? "1px solid rgba(16, 185, 129, 0.5)"
-                          : "1px solid rgba(255, 255, 255, 0.08)",
+                          : "1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)",
                         boxShadow: isSelected
                           ? "0 2px 6px rgba(0,0,0,0.7)"
                           : "inset 0 1px 3px rgba(0,0,0,0.8)",
@@ -863,7 +863,7 @@ export default function QuickNotes({
                 alignItems: "center",
                 justifyContent: "space-between",
                 background: "#060807",
-                border: "1px solid rgba(255, 255, 255, 0.08)",
+                border: "1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)",
                 boxShadow: "inset 0 2px 6px rgba(0, 0, 0, 0.9)",
                 borderRadius: 9,
                 padding: "4px 9px"
@@ -878,7 +878,7 @@ export default function QuickNotes({
                   background: "transparent",
                   border: "none",
                   outline: "none",
-                  color: "#ffffff",
+                  color: 'var(--island-text-color, #0f172a)',
                   fontSize: 11.5,
                   fontWeight: 700,
                   fontFamily: iosFontStack,
@@ -906,7 +906,7 @@ export default function QuickNotes({
                     style={{
                       background: "transparent",
                       border: "none",
-                      color: "rgba(255, 255, 255, 0.45)",
+                      color: "color-mix(in srgb, var(--island-text-color, #0f172a) 45%, transparent)",
                       fontSize: 9.5,
                       cursor: "pointer"
                     }}
@@ -947,7 +947,7 @@ export default function QuickNotes({
 
             {/* Bottom Actions Bar */}
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-              <div style={{ fontSize: 9.5, color: "rgba(255, 255, 255, 0.42)" }}>
+              <div style={{ fontSize: 9.5, color: "color-mix(in srgb, var(--island-text-color, #0f172a) 42%, transparent)" }}>
                 Press <b>Ctrl+Enter</b> to save
               </div>
               <div style={{ display: "flex", gap: 6 }}>
@@ -962,7 +962,7 @@ export default function QuickNotes({
                   }}
                   style={{
                     background: "linear-gradient(180deg, #1b211f 0%, #111514 100%)",
-                    border: "1px solid rgba(255, 255, 255, 0.12)",
+                    border: "1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 12%, transparent)",
                     boxShadow: "0 2px 6px rgba(0,0,0,0.7), inset 0 1px 1px rgba(255,255,255,0.12)",
                     borderRadius: 7,
                     padding: "4px 9px",
@@ -1035,7 +1035,7 @@ export default function QuickNotes({
                   background: "transparent",
                   border: "none",
                   outline: "none",
-                  color: "#ffffff",
+                  color: 'var(--island-text-color, #0f172a)',
                   fontSize: 11.5,
                   fontWeight: 500,
                   fontFamily: iosFontStack
@@ -1045,7 +1045,7 @@ export default function QuickNotes({
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
-                  style={{ background: "transparent", border: "none", color: "rgba(255, 255, 255, 0.45)", cursor: "pointer", padding: 0 }}
+                  style={{ background: "transparent", border: "none", color: "color-mix(in srgb, var(--island-text-color, #0f172a) 45%, transparent)", cursor: "pointer", padding: 0 }}
                 >
                   <X size={13} />
                 </button>
@@ -1074,7 +1074,7 @@ export default function QuickNotes({
                     alignItems: "center",
                     justifyContent: "center",
                     gap: 6,
-                    color: "rgba(255, 255, 255, 0.42)",
+                    color: "color-mix(in srgb, var(--island-text-color, #0f172a) 42%, transparent)",
                     fontSize: 11
                   }}
                 >
@@ -1104,10 +1104,10 @@ export default function QuickNotes({
                           ? "1px solid rgba(234, 179, 8, 0.45)"
                           : isArchived
                           ? "1px solid rgba(56, 189, 248, 0.32)"
-                          : "1px solid rgba(255, 255, 255, 0.07)",
+                          : "1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 7%, transparent)",
                         boxShadow: isPinned
-                          ? "0 4px 10px rgba(0, 0, 0, 0.72), 0 0 10px rgba(234, 179, 8, 0.12), inset 0 1px 1px rgba(255, 255, 255, 0.12)"
-                          : "0 4px 10px rgba(0, 0, 0, 0.72), inset 0 1px 1px rgba(255, 255, 255, 0.1), inset 0 -1px 2px rgba(0, 0, 0, 0.85)",
+                          ? "0 4px 10px rgba(0, 0, 0, 0.72), 0 0 10px rgba(234, 179, 8, 0.12), inset 0 1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 12%, transparent)"
+                          : "0 4px 10px rgba(0, 0, 0, 0.72), inset 0 1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 10%, transparent), inset 0 -1px 2px rgba(0, 0, 0, 0.85)",
                         cursor: "pointer",
                         gap: 3.5,
                         transition: "all 0.15s ease"
@@ -1142,14 +1142,14 @@ export default function QuickNotes({
                               display: "flex",
                               alignItems: "center",
                               justifyContent: "center",
-                              color: isPinned ? "#eab308" : "rgba(255, 255, 255, 0.38)",
+                              color: isPinned ? "#eab308" : "color-mix(in srgb, var(--island-text-color, #0f172a) 38%, transparent)",
                               transition: "all 0.15s ease"
                             }}
                             onMouseEnter={(e) => {
                               if (!isPinned) e.currentTarget.style.color = "#eab308";
                             }}
                             onMouseLeave={(e) => {
-                              if (!isPinned) e.currentTarget.style.color = "rgba(255, 255, 255, 0.38)";
+                              if (!isPinned) e.currentTarget.style.color = "color-mix(in srgb, var(--island-text-color, #0f172a) 38%, transparent)";
                             }}
                           >
                             <Star size={12} fill={isPinned ? "#eab308" : "none"} />
@@ -1169,7 +1169,7 @@ export default function QuickNotes({
                               display: "flex",
                               alignItems: "center",
                               justifyContent: "center",
-                              color: "rgba(255, 255, 255, 0.38)",
+                              color: "color-mix(in srgb, var(--island-text-color, #0f172a) 38%, transparent)",
                               transition: "all 0.15s ease"
                             }}
                             onMouseEnter={(e) => {
@@ -1178,7 +1178,7 @@ export default function QuickNotes({
                               e.currentTarget.style.borderColor = "rgba(16, 185, 129, 0.32)";
                             }}
                             onMouseLeave={(e) => {
-                              e.currentTarget.style.color = "rgba(255, 255, 255, 0.38)";
+                              e.currentTarget.style.color = "color-mix(in srgb, var(--island-text-color, #0f172a) 38%, transparent)";
                               e.currentTarget.style.background = "transparent";
                               e.currentTarget.style.borderColor = "transparent";
                             }}
@@ -1200,7 +1200,7 @@ export default function QuickNotes({
                               display: "flex",
                               alignItems: "center",
                               justifyContent: "center",
-                              color: "rgba(255, 255, 255, 0.38)",
+                              color: "color-mix(in srgb, var(--island-text-color, #0f172a) 38%, transparent)",
                               transition: "all 0.15s ease"
                             }}
                             onMouseEnter={(e) => {
@@ -1209,7 +1209,7 @@ export default function QuickNotes({
                               e.currentTarget.style.borderColor = "rgba(56, 189, 248, 0.32)";
                             }}
                             onMouseLeave={(e) => {
-                              e.currentTarget.style.color = "rgba(255, 255, 255, 0.38)";
+                              e.currentTarget.style.color = "color-mix(in srgb, var(--island-text-color, #0f172a) 38%, transparent)";
                               e.currentTarget.style.background = "transparent";
                               e.currentTarget.style.borderColor = "transparent";
                             }}
@@ -1231,7 +1231,7 @@ export default function QuickNotes({
                               display: "flex",
                               alignItems: "center",
                               justifyContent: "center",
-                              color: isArchived ? "#38bdf8" : "rgba(255, 255, 255, 0.38)",
+                              color: isArchived ? "#38bdf8" : "color-mix(in srgb, var(--island-text-color, #0f172a) 38%, transparent)",
                               transition: "all 0.15s ease"
                             }}
                             onMouseEnter={(e) => {
@@ -1243,7 +1243,7 @@ export default function QuickNotes({
                             }}
                             onMouseLeave={(e) => {
                               if (!isArchived) {
-                                e.currentTarget.style.color = "rgba(255, 255, 255, 0.38)";
+                                e.currentTarget.style.color = "color-mix(in srgb, var(--island-text-color, #0f172a) 38%, transparent)";
                                 e.currentTarget.style.background = "transparent";
                                 e.currentTarget.style.borderColor = "transparent";
                               }
@@ -1299,7 +1299,7 @@ export default function QuickNotes({
                       </div>
 
                       {/* Metadata Badges */}
-                      <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 9, color: "rgba(255, 255, 255, 0.42)", marginTop: 1 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 9, color: "color-mix(in srgb, var(--island-text-color, #0f172a) 42%, transparent)", marginTop: 1 }}>
                         {isPinned && (
                           <span style={{ color: "#eab308", fontWeight: 700, display: "flex", alignItems: "center", gap: 2.5 }}>
                             <Star size={9} fill="#eab308" /> Pinned
@@ -1351,7 +1351,7 @@ export default function QuickNotes({
             padding: "4px 10px",
             fontSize: 10,
             fontWeight: 600,
-            color: "#ffffff",
+            color: 'var(--island-text-color, #0f172a)',
             display: "flex",
             alignItems: "center",
             gap: 8,
@@ -1397,7 +1397,7 @@ export default function QuickNotes({
             padding: "4px 10px",
             fontSize: 10,
             fontWeight: 600,
-            color: "#ffffff",
+            color: 'var(--island-text-color, #0f172a)',
             boxShadow: "0 4px 12px rgba(0, 0, 0, 0.5)",
             zIndex: 100,
             pointerEvents: "none"
@@ -1428,7 +1428,7 @@ export default function QuickNotes({
             style={{
               width: 320,
               background: "#111827",
-              border: "1px solid rgba(255, 255, 255, 0.15)",
+              border: "1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 15%, transparent)",
               borderRadius: 12,
               padding: 14,
               display: "flex",
@@ -1438,13 +1438,13 @@ export default function QuickNotes({
             }}
           >
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-              <span style={{ fontSize: 13, fontWeight: 700, color: "#ffffff" }}>
+              <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--island-text-color, #0f172a)' }}>
                 Large Clipboard Content
               </span>
               <button
                 type="button"
                 onClick={() => setContextGuardModal(null)}
-                style={{ background: "transparent", border: "none", color: "rgba(255, 255, 255, 0.5)", cursor: "pointer" }}
+                style={{ background: "transparent", border: "none", color: "color-mix(in srgb, var(--island-text-color, #0f172a) 50%, transparent)", cursor: "pointer" }}
               >
                 <X size={14} />
               </button>
@@ -1474,11 +1474,11 @@ export default function QuickNotes({
                 type="button"
                 onClick={() => setContextGuardModal(null)}
                 style={{
-                  background: "rgba(255, 255, 255, 0.1)",
+                  background: "color-mix(in srgb, var(--island-text-color, #0f172a) 10%, transparent)",
                   border: "none",
                   borderRadius: 6,
                   padding: "5px 10px",
-                  color: "#ffffff",
+                  color: 'var(--island-text-color, #0f172a)',
                   fontSize: 11,
                   fontWeight: 600,
                   cursor: "pointer"

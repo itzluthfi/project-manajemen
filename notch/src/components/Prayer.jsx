@@ -179,7 +179,7 @@ export default function Prayer({
           <span style={{
             fontSize: 15,
             fontWeight: 700,
-            color: "#ffffff",
+            color: 'var(--island-text-color, #0f172a)',
             letterSpacing: "-0.01em",
             textShadow: "0 1px 3px rgba(0,0,0,0.5)"
           }}>
@@ -190,8 +190,8 @@ export default function Prayer({
             display: "flex",
             alignItems: "center",
             gap: 4,
-            background: "rgba(255, 255, 255, 0.06)",
-            border: "1px solid rgba(255, 255, 255, 0.08)",
+            background: "color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)",
+            border: "1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)",
             borderRadius: 999,
             padding: "2px 8px",
             color: "#9ca3af",
@@ -253,7 +253,7 @@ export default function Prayer({
           <span style={{
             fontSize: 25,
             fontWeight: 700,
-            color: "#ffffff",
+            color: 'var(--island-text-color, #0f172a)',
             letterSpacing: "-0.02em",
             lineHeight: 1.1,
             marginBottom: 4,
@@ -266,7 +266,7 @@ export default function Prayer({
             <span style={{
               fontSize: 15,
               fontWeight: 700,
-              color: "#ffffff",
+              color: 'var(--island-text-color, #0f172a)',
               letterSpacing: "-0.01em"
             }}>
               {prayerState.nextTime}
@@ -286,7 +286,7 @@ export default function Prayer({
             width: 150,
             height: 3.5,
             borderRadius: 2,
-            background: "rgba(255, 255, 255, 0.08)",
+            background: "color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)",
             overflow: "hidden"
           }}>
             <motion.div 
@@ -306,7 +306,7 @@ export default function Prayer({
         <div style={{
           width: 1,
           height: "80%",
-          background: "rgba(255, 255, 255, 0.08)",
+          background: "color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)",
           flexShrink: 0
         }} />
 
@@ -329,7 +329,7 @@ export default function Prayer({
               y1="56" 
               x2="250" 
               y2="56" 
-              stroke="rgba(255, 255, 255, 0.08)" 
+              stroke="color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)" 
               strokeWidth="1" 
             />
 
@@ -337,7 +337,7 @@ export default function Prayer({
             <path 
               d="M 15 56 Q 130 -8 245 56" 
               fill="none" 
-              stroke="rgba(255, 255, 255, 0.22)" 
+              stroke="color-mix(in srgb, var(--island-text-color, #0f172a) 22%, transparent)" 
               strokeWidth="1.5" 
             />
 

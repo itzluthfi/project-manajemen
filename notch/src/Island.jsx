@@ -6,7 +6,13 @@ import AppLauncher from "./components/AppLauncher";
 import QuickNotes from "./components/QuickNotes";
 import Shelf, { extractFilePathsFromDataTransfer } from "./components/Shelf";
 import Prayer from "./components/Prayer";
-import VikunjaTasks from "./components/VikunjaTasks";
+import VikunjaTasks, {
+  DEFAULT_URL as VIKUNJA_DEFAULT_URL,
+  subscribeVikunjaRealtime,
+  diffTasksSnapshot,
+  playTaskChime,
+  showBrowserTaskNotification,
+} from "./components/VikunjaTasks";
 import ErrorBoundary from "./components/ErrorBoundary";
 
 // Helper format file sizes (Bytes -> KB -> MB)
@@ -251,7 +257,7 @@ const Animated3DWeatherIcon = React.memo(({ status = "Partly Sunny", size = 64, 
               ? 'linear-gradient(135deg, rgba(30, 41, 59, 0.98) 0%, rgba(15, 23, 42, 0.92) 100%)'
               : 'linear-gradient(135deg, rgba(255, 255, 255, 0.98) 0%, rgba(220, 232, 245, 0.9) 100%)',
             boxShadow: isNightTime
-              ? '0 4px 12px rgba(0, 0, 0, 0.4), inset 0 1px 2px rgba(255, 255, 255, 0.25)'
+              ? '0 4px 12px rgba(0, 0, 0, 0.4), inset 0 1px 2px color-mix(in srgb, var(--island-text-color, #0f172a) 25%, transparent)'
               : '0 4px 10px rgba(0, 0, 0, 0.2), inset 0 1.5px 2px rgba(255, 255, 255, 0.95)',
             border: isNightTime
               ? '1px solid rgba(148, 163, 184, 0.35)'
@@ -534,8 +540,8 @@ const IOS3DAnalogClock = React.memo(({ size = 122 }) => {
         background: 'linear-gradient(145deg, #323238 0%, #202025 48%, #111114 100%)',
         boxShadow: [
           '6px 8px 18px rgba(0, 0, 0, 0.78)',
-          '-2px -2px 8px rgba(255, 255, 255, 0.05)',
-          'inset 1.5px 2px 3px rgba(255, 255, 255, 0.22)',
+          '-2px -2px 8px color-mix(in srgb, var(--island-text-color, #0f172a) 5%, transparent)',
+          'inset 1.5px 2px 3px color-mix(in srgb, var(--island-text-color, #0f172a) 22%, transparent)',
           'inset -2px -2.5px 4px rgba(0, 0, 0, 0.85)'
         ].join(', '),
         padding: 9,
@@ -571,7 +577,7 @@ const IOS3DAnalogClock = React.memo(({ size = 122 }) => {
             background: 'radial-gradient(circle at 38% 32%, #1e1e24 0%, #151519 65%, #101013 100%)',
             boxShadow: [
               'inset 3px 4px 8px rgba(0, 0, 0, 0.92)',
-              'inset -1px -1px 4px rgba(255, 255, 255, 0.05)',
+              'inset -1px -1px 4px color-mix(in srgb, var(--island-text-color, #0f172a) 5%, transparent)',
               'inset 0 0 12px rgba(0, 0, 0, 0.7)'
             ].join(', '),
             overflow: 'hidden'
@@ -589,7 +595,7 @@ const IOS3DAnalogClock = React.memo(({ size = 122 }) => {
               borderRadius: '50%',
               background: 'linear-gradient(145deg, #121216 0%, #19191f 100%)',
               boxShadow: 'inset 1.5px 2px 4px rgba(0, 0, 0, 0.75), 0 1px 1px rgba(255, 255, 255, 0.06)',
-              border: '0.5px solid rgba(255, 255, 255, 0.03)',
+              border: '0.5px solid color-mix(in srgb, var(--island-text-color, #0f172a) 3%, transparent)',
               pointerEvents: 'none'
             }}
           />
@@ -629,7 +635,7 @@ const IOS3DAnalogClock = React.memo(({ size = 122 }) => {
                 y1={isHour ? "4.2" : "4.2"}
                 x2="50"
                 y2={isHour ? "10.6" : "7.6"}
-                stroke={isHour ? "#ffffff" : "rgba(255, 255, 255, 0.45)"}
+                stroke={isHour ? "#ffffff" : "color-mix(in srgb, var(--island-text-color, #0f172a) 45%, transparent)"}
                 strokeWidth={isHour ? "2.1" : "0.95"}
                 strokeLinecap="round"
                 transform={`rotate(${angleDeg} 50 50)`}
@@ -795,7 +801,7 @@ const IOS3DAnalogClock = React.memo(({ size = 122 }) => {
               position: 'absolute',
               inset: 0,
               borderRadius: '50%',
-              background: 'linear-gradient(135deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0) 45%)',
+              background: 'linear-gradient(135deg, color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent) 0%, rgba(255,255,255,0) 45%)',
               pointerEvents: 'none'
             }}
           />
@@ -843,7 +849,7 @@ const ThreeDInstrumentDial = React.memo(({
         boxShadow: `
           0 10px 22px rgba(0, 0, 0, 0.85),
           0 3px 7px rgba(0, 0, 0, 0.65),
-          inset 0 1.5px 2px rgba(255, 255, 255, 0.2),
+          inset 0 1.5px 2px color-mix(in srgb, var(--island-text-color, #0f172a) 20%, transparent),
           inset 0 -2px 4px rgba(0, 0, 0, 0.9),
           0 0 16px ${accentColor}14
         `,
@@ -887,7 +893,7 @@ const ThreeDInstrumentDial = React.memo(({
               cy="50"
               r="29"
               fill="#0e0e13"
-              stroke="rgba(255,255,255,0.05)"
+              stroke="color-mix(in srgb, var(--island-text-color, #0f172a) 5%, transparent)"
               strokeWidth="0.8"
             />
 
@@ -900,7 +906,7 @@ const ThreeDInstrumentDial = React.memo(({
                 width={t.isMajor ? "2.2" : "1.6"}
                 height={t.isMajor ? "7.2" : "4.8"}
                 rx="0.9"
-                fill={t.isActive ? accentColor : "rgba(255, 255, 255, 0.16)"}
+                fill={t.isActive ? accentColor : "color-mix(in srgb, var(--island-text-color, #0f172a) 16%, transparent)"}
                 transform={`rotate(${t.deg} 50 50)`}
                 style={t.isActive ? { filter: `drop-shadow(0 0 2.5px ${accentColor}99)` } : undefined}
               />
@@ -924,7 +930,7 @@ const ThreeDInstrumentDial = React.memo(({
               style={{
                 fontSize: 20,
                 fontWeight: 800,
-                color: '#ffffff',
+                color: 'var(--island-text-color, #0f172a)',
                 letterSpacing: '-0.6px',
                 lineHeight: 1,
                 textShadow: '0 2px 6px rgba(0,0,0,0.85)'
@@ -936,7 +942,7 @@ const ThreeDInstrumentDial = React.memo(({
               style={{
                 fontSize: 8.5,
                 fontWeight: 700,
-                color: 'rgba(255, 255, 255, 0.48)',
+                color: 'color-mix(in srgb, var(--island-text-color, #0f172a) 48%, transparent)',
                 letterSpacing: '0.6px',
                 marginTop: 2,
                 textTransform: 'uppercase'
@@ -991,7 +997,7 @@ const ThreeDInstrumentDial = React.memo(({
               position: 'absolute',
               inset: 0,
               borderRadius: '50%',
-              background: 'linear-gradient(135deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0) 45%)',
+              background: 'linear-gradient(135deg, color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent) 0%, rgba(255,255,255,0) 45%)',
               pointerEvents: 'none'
             }}
           />
@@ -1107,7 +1113,7 @@ const TimerTickRulerSelector = ({
           boxShadow: `
             0 8px 20px rgba(0, 0, 0, 0.8),
             inset 0 4px 12px rgba(0, 0, 0, 0.92),
-            inset 0 1px 1px rgba(255, 255, 255, 0.06)
+            inset 0 1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)
           `,
           display: 'flex',
           flexDirection: 'column',
@@ -1312,11 +1318,11 @@ const TimerTickRulerSelector = ({
           padding: '8px',
           boxSizing: 'border-box',
           background: 'linear-gradient(180deg, #121216 0%, #0a0a0d 100%)',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
+          border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)',
           boxShadow: `
             0 8px 20px rgba(0, 0, 0, 0.75),
             inset 0 4px 10px rgba(0, 0, 0, 0.9),
-            inset 0 1px 1px rgba(255, 255, 255, 0.05)
+            inset 0 1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 5%, transparent)
           `,
           display: 'flex',
           flexDirection: 'column',
@@ -1373,11 +1379,11 @@ const TimerTickRulerSelector = ({
                     : 'linear-gradient(180deg, #212128 0%, #15151a 100%)',
                   border: isMatched
                     ? '1px solid rgba(255, 159, 10, 0.45)'
-                    : '1px solid rgba(255, 255, 255, 0.09)',
+                    : '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 9%, transparent)',
                   borderRadius: 11,
                   boxShadow: `
                     0 4px 10px rgba(0, 0, 0, 0.7),
-                    inset 0 1px 1px rgba(255, 255, 255, 0.14),
+                    inset 0 1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 14%, transparent),
                     inset 0 -1.5px 2px rgba(0, 0, 0, 0.85)
                   `,
                   color: isMatched ? '#FF9F0A' : '#ffffff',
@@ -1486,7 +1492,7 @@ const TABS = [
   { id: 15, name: "Quick Notes", icon: (color) => <FileText size={16} color={color} /> },
   { id: 16, name: "Shelf", icon: (color) => <Inbox size={16} color={color} /> },
   { id: 17, name: "Prayer", icon: (color) => <Moon size={16} color={color} /> },
-  { id: 18, name: "Vikunja", icon: (color) => <Check size={16} color={color} /> },
+  { id: 18, name: "AKKarya", icon: (color) => <Check size={16} color={color} /> },
   { id: 3, name: "Now Playing", icon: (color) => <Music size={16} color={color} /> },
   { id: 4, name: "Calendar", icon: (color) => <CalendarIcon size={16} color={color} /> },
   { id: 5, name: "Notifications", icon: (color) => <Bell size={16} color={color} /> },
@@ -1611,7 +1617,7 @@ const WaveformScrubber = ({ position = 0, duration = 0, isPlaying = false, onSee
         boxSizing: 'border-box',
         borderRadius: 10,
         background: 'rgba(8, 8, 12, 0.72)',
-        border: '1px solid rgba(255, 255, 255, 0.08)',
+        border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)',
         boxShadow: 'inset 0 3px 7px rgba(0, 0, 0, 0.88), inset 0 -1px 1px rgba(255, 255, 255, 0.05)',
         touchAction: 'none',
         userSelect: 'none'
@@ -1665,7 +1671,7 @@ const WaveformScrubber = ({ position = 0, duration = 0, isPlaying = false, onSee
           width={width}
           height={barHeight}
           rx={barHeight / 2}
-          fill="rgba(255, 255, 255, 0.14)"
+          fill="color-mix(in srgb, var(--island-text-color, #0f172a) 14%, transparent)"
         />
 
         {/* Played Fluid Wave Mountain Ribbon Fill */}
@@ -1689,7 +1695,7 @@ const WaveformScrubber = ({ position = 0, duration = 0, isPlaying = false, onSee
         />
       </svg>
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, fontWeight: 600, color: 'rgba(255,255,255,0.55)', fontFamily: 'OpenRunde, sans-serif', fontVariantNumeric: 'tabular-nums' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, fontWeight: 600, color: 'color-mix(in srgb, var(--island-text-color, #0f172a) 55%, transparent)', fontFamily: 'OpenRunde, sans-serif', fontVariantNumeric: 'tabular-nums' }}>
         <span style={{ color: accentColor }}>{formatTime(currentPos)}</span>
         <span>{duration > 0 ? formatTime(duration) : '--:--'}</span>
       </div>
@@ -1717,7 +1723,7 @@ const AppleSwitch = ({ checked, onChange, disabled = false }) => (
         : 'linear-gradient(180deg, #0a0a0e 0%, #15151c 100%)',
       border: checked
         ? '1px solid rgba(52, 199, 89, 0.5)'
-        : '1px solid rgba(255, 255, 255, 0.08)',
+        : '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)',
       padding: 2,
       display: 'inline-flex',
       alignItems: 'center',
@@ -1726,7 +1732,7 @@ const AppleSwitch = ({ checked, onChange, disabled = false }) => (
       transition: 'all 0.2s ease',
       boxShadow: checked
         ? 'inset 0 2px 5px rgba(0, 0, 0, 0.5), 0 0 10px rgba(52, 199, 89, 0.28)'
-        : 'inset 0 3px 6px rgba(0, 0, 0, 0.9), inset 0 -1px 1px rgba(255, 255, 255, 0.05)',
+        : 'inset 0 3px 6px rgba(0, 0, 0, 0.9), inset 0 -1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 5%, transparent)',
       flexShrink: 0
     }}
   >
@@ -1750,7 +1756,7 @@ const AppleSegmented = ({ value, options, onChange }) => (
     background: '#0b0b0f',
     borderRadius: 9,
     padding: 2.5,
-    border: '1px solid rgba(255, 255, 255, 0.08)',
+    border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)',
     boxShadow: 'inset 0 3px 6px rgba(0, 0, 0, 0.9)'
   }}>
     {options.map((opt) => {
@@ -1768,7 +1774,7 @@ const AppleSegmented = ({ value, options, onChange }) => (
               ? 'linear-gradient(180deg, #1b3358 0%, #102039 100%)'
               : 'transparent',
             border: isSelected ? '1px solid rgba(10, 132, 255, 0.4)' : '1px solid transparent',
-            color: isSelected ? '#60a5fa' : 'rgba(255, 255, 255, 0.55)',
+            color: isSelected ? '#60a5fa' : 'color-mix(in srgb, var(--island-text-color, #0f172a) 55%, transparent)',
             borderRadius: 6.5,
             padding: '3px 9px',
             fontSize: 11,
@@ -1776,7 +1782,7 @@ const AppleSegmented = ({ value, options, onChange }) => (
             cursor: 'pointer',
             transition: 'all 0.15s ease',
             boxShadow: isSelected
-              ? '0 2px 6px rgba(0,0,0,0.65), inset 0 1px 1px rgba(255,255,255,0.15)'
+              ? '0 2px 6px rgba(0,0,0,0.65), inset 0 1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 15%, transparent)'
               : 'none'
           }}
         >
@@ -1969,7 +1975,7 @@ const QuotemanAvatar = ({ quote, size = 50 }) => {
         borderRadius: 13,
         overflow: 'hidden',
         position: 'relative',
-        border: '1.5px solid rgba(255, 255, 255, 0.2)',
+        border: '1.5px solid color-mix(in srgb, var(--island-text-color, #0f172a) 20%, transparent)',
         boxShadow: '0 4px 14px rgba(0, 0, 0, 0.45)',
         background: quote.gradient || 'linear-gradient(135deg, #0070f3, #00c6ff)',
         display: 'flex',
@@ -1993,7 +1999,7 @@ const QuotemanAvatar = ({ quote, size = 50 }) => {
       ) : (
         <span
           style={{
-            color: '#ffffff',
+            color: 'var(--island-text-color, #0f172a)',
             fontSize: size * 0.38,
             fontWeight: 800,
             fontFamily: 'OpenRunde, system-ui, sans-serif',
@@ -2016,7 +2022,7 @@ const QuotemanAvatar = ({ quote, size = 50 }) => {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          border: '1px solid rgba(255, 255, 255, 0.2)'
+          border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 20%, transparent)'
         }}
       >
         <Quote size={8} color="#ff9500" />
@@ -2264,7 +2270,7 @@ const ScrollingTitle = ({ text = "", fontSize = 16 }) => {
             display: 'inline-block',
             fontSize,
             fontWeight: 700,
-            color: '#ffffff',
+            color: 'var(--island-text-color, #0f172a)',
             fontFamily: 'OpenRunde, system-ui, sans-serif'
           }}
         >
@@ -2276,7 +2282,7 @@ const ScrollingTitle = ({ text = "", fontSize = 16 }) => {
             margin: 0,
             fontSize,
             fontWeight: 700,
-            color: '#ffffff',
+            color: 'var(--island-text-color, #0f172a)',
             whiteSpace: 'nowrap',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
@@ -2428,9 +2434,9 @@ export default function Island() {
   const [hourFormat, setHourFormat] = useState((localStorage.getItem("hour-format") || "12-hr") === "12-hr");
   const [weather, setWeather] = useState({ temp: "", status: "", humidity: "", wind: "", hourly: [] });
   const [weatherUnit, setweatherUnit] = useState(localStorage.getItem("weather-unit") || "c");
-  const [theme, setTheme] = useState("default");
-  const [bgColor, setBgColor] = useState(localStorage.getItem("bg-color") || "#000000");
-  const [textColor, setTextColor] = useState(localStorage.getItem("text-color") || "#FFFFFF");
+  const [theme, setTheme] = useState(() => localStorage.getItem("island-theme") || "light");
+  const [bgColor, setBgColor] = useState(() => localStorage.getItem("bg-color") || "#FFFFFF");
+  const [textColor, setTextColor] = useState(() => localStorage.getItem("text-color") || "#0F172A");
   const [bgImage, setBgImage] = useState(localStorage.getItem("bg-image") || "none");
   const [settingsTab, setSettingsTab] = useState("general");
   const [tabShortcuts, setTabShortcuts] = useState(() => {
@@ -2564,6 +2570,88 @@ export default function Island() {
   const prayerAlertTimeout = useRef(null);
   const lastAlertedPrayerKey = useRef(null);
 
+  // Vikunja Live Task Alert State (Banner in Notch Pill)
+  const [vikunjaAlert, setVikunjaAlert] = useState(null);
+  const vikunjaAlertTimeout = useRef(null);
+  const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
+
+  const showVikunjaNotchBanner = useCallback((kind, label, task) => {
+    if (!task) return;
+    setVikunjaAlert({
+      id: `${task.id}-${Date.now()}`,
+      kind,
+      label: label || (kind === "new" ? "Tugas Baru" : "Tugas Diperbarui"),
+      title: task.title || "Untitled task",
+    });
+    if (vikunjaAlertTimeout.current) clearTimeout(vikunjaAlertTimeout.current);
+    vikunjaAlertTimeout.current = setTimeout(() => {
+      vikunjaAlertTimeout.current = null;
+      setVikunjaAlert(null);
+    }, 8000);
+  }, []);
+
+  useEffect(() => {
+    const onTaskAlert = (e) => {
+      const { kind, label, task } = e.detail || {};
+      showVikunjaNotchBanner(kind, label, task);
+    };
+    window.addEventListener("vikunja-task-alert", onTaskAlert);
+    return () => {
+      window.removeEventListener("vikunja-task-alert", onTaskAlert);
+      if (vikunjaAlertTimeout.current) clearTimeout(vikunjaAlertTimeout.current);
+    };
+  }, [showVikunjaNotchBanner]);
+
+  // Background Vikunja SSE + 15s polling when Vikunja tab is not mounted
+  useEffect(() => {
+    if (currentTab === 18) return;
+    const token = localStorage.getItem("vikunja_token") || "";
+    if (!token) return;
+    const base = (localStorage.getItem("vikunja_url") || VIKUNJA_DEFAULT_URL).replace(/\/+$/, "");
+    let snapshot = null;
+
+    const pollTasks = async () => {
+      try {
+        const res = await fetch(
+          `${base}/api/v1/tasks/all?sort_by=due_date&order_by=asc&filter_by=done&filter_value=false`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (!res.ok) return;
+        const data = await res.json();
+        const nextTasks = Array.isArray(data) ? data.slice(0, 12) : [];
+        const { nextMap, changes } = diffTasksSnapshot(snapshot, nextTasks);
+        if (snapshot !== null && changes.length > 0) {
+          const first = changes[0];
+          const label = first.kind === "new" ? "Tugas Baru" : "Tugas Diperbarui";
+          showVikunjaNotchBanner(first.kind, label, first.task);
+          if (localStorage.getItem("vikunja_sound_enabled") !== "false") {
+            playTaskChime();
+          }
+          if (localStorage.getItem("vikunja_browser_notif") === "true") {
+            showBrowserTaskNotification(`AKKarya: ${label}`, first.task.title || "Pembaruan tugas");
+          }
+        }
+        snapshot = nextMap;
+      } catch {
+        // ignore transient network errors
+      }
+    };
+
+    pollTasks();
+    const cleanup = subscribeVikunjaRealtime({
+      baseUrl: base,
+      onEvent: (parsed, eventType) => {
+        if (parsed?.task && (eventType?.includes("created") || parsed.eventName?.includes("created"))) {
+          showVikunjaNotchBanner("new", "Tugas Baru", parsed.task);
+        }
+        pollTasks();
+      },
+      onFallbackTick: pollTasks,
+    });
+
+    return cleanup;
+  }, [currentTab, showVikunjaNotchBanner]);
+
   useEffect(() => {
     const checkPrayerTime = () => {
       try {
@@ -2642,6 +2730,7 @@ export default function Island() {
       } else if (event === "available") {
         setUpdateStatus("available");
         setUpdateInfo(data);
+        setUpdateBannerDismissed(false);
       } else if (event === "not-available") {
         setUpdateStatus("not-available");
       } else if (event === "download-started") {
@@ -2680,6 +2769,7 @@ export default function Island() {
         } else if (res?.status === "available") {
           setUpdateStatus("available");
           setUpdateInfo(res.updateInfo);
+          setUpdateBannerDismissed(false);
         } else if (res?.status === "not-available") {
           setUpdateStatus("not-available");
         } else if (res?.status === "error") {
@@ -3420,18 +3510,20 @@ export default function Island() {
   const nowPlayingWidth = isHovered ? 135 : 110;
   const isNotificationBanner = Boolean(notificationAlert && mode !== "large");
   const isPrayerBanner = Boolean(prayerAlert && mode !== "large");
-  const isAnyBanner = isNotificationBanner || isPrayerBanner;
+  const isVikunjaBanner = Boolean(vikunjaAlert && mode !== "large");
+  const isUpdateBanner = Boolean(updateStatus === "available" && !updateBannerDismissed && mode !== "large");
+  const isAnyBanner = isNotificationBanner || isPrayerBanner || isVikunjaBanner || isUpdateBanner;
   const isAnyBannerRef = useRef(false);
   isAnyBannerRef.current = isAnyBanner;
   const currentTabRef = useRef(currentTab);
   currentTabRef.current = currentTab;
   const width = isAnyBanner
-    ? (isPrayerBanner ? 320 : 300)
+    ? ((isPrayerBanner || isVikunjaBanner || isUpdateBanner) ? 320 : 300)
     : mode === "large"
       ? (currentTab === 14 ? 885 : (currentTab === 9 ? 620 : (currentTab === 12 || currentTab === 15 ? 590 : (currentTab === 16 || currentTab === 17 ? 560 : (currentTab === 2 ? 560 : (currentTab === 1 ? 555 : 540))))))
-      : (mode === "quick" && isPlaying && !alert && !chargingAlert && !bluetoothAlert && !cameraAlert && !microphoneAlert && !volumeAlert && !keyLockAlert && !usbAlert && !notificationAlert && !prayerAlert)
+      : (mode === "quick" && isPlaying && !alert && !chargingAlert && !bluetoothAlert && !cameraAlert && !microphoneAlert && !volumeAlert && !keyLockAlert && !usbAlert && !notificationAlert && !prayerAlert && !vikunjaAlert && !isUpdateBanner)
         ? nowPlayingWidth
-        : (mode === "quick" || alert || chargingAlert || bluetoothAlert || cameraAlert || microphoneAlert || volumeAlert || keyLockAlert || usbAlert || notificationAlert || prayerAlert)
+        : (mode === "quick" || alert || chargingAlert || bluetoothAlert || cameraAlert || microphoneAlert || volumeAlert || keyLockAlert || usbAlert || notificationAlert || prayerAlert || vikunjaAlert || isUpdateBanner)
           ? 260
           : isPlaying
             ? nowPlayingWidth
@@ -3834,7 +3926,15 @@ export default function Island() {
 
   // Set theme
   useEffect(() => {
-    if (theme === "sleek-black") {
+    localStorage.setItem("island-theme", theme);
+    if (theme === "light" || theme === "default" || theme === "none") {
+      const lightBg = "#FFFFFF";
+      const lightText = "#0F172A";
+      localStorage.setItem("bg-color", lightBg);
+      localStorage.setItem("text-color", lightText);
+      setBgColor(lightBg);
+      setTextColor(lightText);
+    } else if (theme === "sleek-black") {
       localStorage.setItem("bg-color", "#000000");
       localStorage.setItem("text-color", "#FFFFFF");
       setBgColor("#000000");
@@ -3851,15 +3951,21 @@ export default function Island() {
       localStorage.setItem("text-color", "rgba(0, 0, 0, 0)");
       setBgColor("rgba(255, 255, 255, 0)");
       setTextColor("rgba(0, 0, 0, 0)");
-    } else if (theme === "none") {
-      const defaultBg = "#000000";
-      const defaultText = "#FFFFFF";
-      localStorage.setItem("bg-color", defaultBg);
-      localStorage.setItem("text-color", defaultText);
-      setBgColor(defaultBg);
-      setTextColor(defaultText);
     }
   }, [theme]);
+
+  const isLightTheme = useMemo(() => {
+    if (theme === "sleek-black") return false;
+    if (theme === "light" || theme === "win95") return true;
+    const hex = (bgColor || "").trim().replace("#", "");
+    if (/^[0-9a-fA-F]{6}$/.test(hex)) {
+      const r = parseInt(hex.slice(0, 2), 16);
+      const g = parseInt(hex.slice(2, 4), 16);
+      const b = parseInt(hex.slice(4, 6), 16);
+      return (0.299 * r + 0.587 * g + 0.114 * b) > 140;
+    }
+    return true;
+  }, [theme, bgColor]);
 
   // Browser Search Feature
   function searchBrowser() {
@@ -5014,6 +5120,7 @@ export default function Island() {
   return (
     <motion.div
       id="Island"
+      data-theme={isLightTheme ? "light" : "dark"}
       onDragEnter={(e) => {
         const types = e.dataTransfer?.types ? Array.from(e.dataTransfer.types) : [];
         const hasFiles = types.includes("Files") || types.includes("text/uri-list") || types.includes("application/x-moz-file");
@@ -5246,9 +5353,13 @@ export default function Island() {
               : theme === "win95"
                 ? 0
                 : 20,
-        boxShadow: isHovered
-          ? "0 16px 36px rgba(0, 0, 0, 0.35), 0 4px 12px rgba(0, 0, 0, 0.2)"
-          : "0 8px 24px rgba(0, 0, 0, 0.28), 0 2px 8px rgba(0, 0, 0, 0.18)",
+        boxShadow: isLightTheme
+          ? (isHovered
+              ? "0 14px 32px rgba(15, 23, 42, 0.16), 0 4px 10px rgba(15, 23, 42, 0.08)"
+              : "0 8px 22px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.06)")
+          : (isHovered
+              ? "0 16px 36px rgba(0, 0, 0, 0.35), 0 4px 12px rgba(0, 0, 0, 0.2)"
+              : "0 8px 24px rgba(0, 0, 0, 0.28), 0 2px 8px rgba(0, 0, 0, 0.18)"),
       }}
       onAnimationStart={() => {
         setIsTransitioning(true);
@@ -5275,14 +5386,18 @@ export default function Island() {
         fontFamily: theme === "win95" ? "w95" : "OpenRunde",
         borderTopLeftRadius: 0,
         borderTopRightRadius: 0,
-        border: theme === "win95" ? "2px solid rgb(254, 254, 254)" : islandBorderStroke !== "none" ? `1px solid ${islandBorderStroke}` : "none",
-        borderTop: (isAtTop || islandBorderStroke === "none") ? "none" : undefined,
+        border: theme === "win95" ? "2px solid rgb(254, 254, 254)" : islandBorderStroke !== "none" ? `1px solid ${islandBorderStroke}` : (isLightTheme ? "1px solid rgba(15, 23, 42, 0.1)" : "none"),
+        borderTop: (isAtTop || (islandBorderStroke === "none" && !isLightTheme)) ? "none" : (isAtTop ? "none" : undefined),
         borderColor:
           theme === "win95"
             ? "#FFFFFF #808080 #808080 #FFFFFF"
             : undefined,
         '--island-text-color': textColor,
         '--island-bg-color': bgColor,
+        '--surface-1': isLightTheme ? 'rgba(15, 23, 42, 0.04)' : 'color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)',
+        '--surface-2': isLightTheme ? 'rgba(15, 23, 42, 0.07)' : 'color-mix(in srgb, var(--island-text-color, #0f172a) 10%, transparent)',
+        '--border-subtle': isLightTheme ? 'rgba(15, 23, 42, 0.10)' : 'color-mix(in srgb, var(--island-text-color, #0f172a) 10%, transparent)',
+        '--text-muted': isLightTheme ? 'rgba(15, 23, 42, 0.65)' : 'rgba(255, 255, 255, 0.65)',
         position: 'fixed',
         margin: 0,
         pointerEvents: (ctrlHeld && isHovered) ? 'none' : isTransitioning ? 'auto' : (mode === 'still' && !isHovered && (!showInfoWhenIdleEnabled || hideNotActiveIslandEnabled)) ? 'none' : 'auto'
@@ -5306,7 +5421,7 @@ export default function Island() {
           >
             <path
               d="M 0,0 A 12,12 0 0,1 12,12 H 13 V 0 Z"
-              fill={bgColor || "#000000"}
+              fill={bgColor || "#FFFFFF"}
             />
             {islandBorderStroke !== "none" && (
               <path
@@ -5333,7 +5448,7 @@ export default function Island() {
           >
             <path
               d="M 0,0 V 12 H 1 A 12,12 0 0,1 13,0 Z"
-              fill={bgColor || "#000000"}
+              fill={bgColor || "#FFFFFF"}
             />
             {islandBorderStroke !== "none" && (
               <path
@@ -5466,7 +5581,7 @@ export default function Island() {
         )}
 
         {/*Quickview*/}
-        {mode !== "large" && (mode === "quick" || (mode === "still" && showInfoWhenIdleEnabled) || (mode === "still" && (isPlaying || showPausedQuickView || isTimerRunning || timerSeconds > 0)) || alert || chargingAlert || bluetoothAlert || cameraAlert || microphoneAlert || keyLockAlert || usbAlert || notificationAlert) ? (
+        {mode !== "large" && (mode === "quick" || (mode === "still" && showInfoWhenIdleEnabled) || (mode === "still" && (isPlaying || showPausedQuickView || isTimerRunning || timerSeconds > 0)) || alert || chargingAlert || bluetoothAlert || cameraAlert || microphoneAlert || keyLockAlert || usbAlert || notificationAlert || prayerAlert || vikunjaAlert || isUpdateBanner) ? (
           <AnimatePresence mode="wait">
             {notificationAlert && !keyLockAlert && !usbAlert ? (
               <motion.div
@@ -5528,7 +5643,7 @@ export default function Island() {
                     justifyContent: 'center',
                     fontSize: 11,
                     fontWeight: 700,
-                    color: '#ffffff',
+                    color: 'var(--island-text-color, #0f172a)',
                     flexShrink: 0,
                     boxShadow: '0 2px 6px rgba(0,0,0,0.3)'
                   }}>
@@ -5582,7 +5697,7 @@ export default function Island() {
                     </motion.button>
                   ) : (
                     <motion.button
-                      whileHover={{ scale: 1.1, backgroundColor: 'rgba(255, 255, 255, 0.16)' }}
+                      whileHover={{ scale: 1.1, backgroundColor: 'color-mix(in srgb, var(--island-text-color, #0f172a) 16%, transparent)' }}
                       whileTap={{ scale: 0.9 }}
                       onClick={(e) => {
                         e.stopPropagation();
@@ -5594,7 +5709,7 @@ export default function Island() {
                         width: 20,
                         height: 20,
                         borderRadius: '50%',
-                        background: 'rgba(255, 255, 255, 0.08)',
+                        background: 'color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)',
                         border: 'none',
                         color: textColor,
                         display: 'flex',
@@ -5610,7 +5725,7 @@ export default function Island() {
                     </motion.button>
                   )}
                   <motion.button
-                    whileHover={{ scale: 1.1, backgroundColor: 'rgba(255, 255, 255, 0.16)' }}
+                    whileHover={{ scale: 1.1, backgroundColor: 'color-mix(in srgb, var(--island-text-color, #0f172a) 16%, transparent)' }}
                     whileTap={{ scale: 0.9 }}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -5631,7 +5746,7 @@ export default function Island() {
                       width: 20,
                       height: 20,
                       borderRadius: '50%',
-                      background: 'rgba(255, 255, 255, 0.08)',
+                      background: 'color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)',
                       border: 'none',
                       color: textColor,
                       display: 'flex',
@@ -5677,18 +5792,189 @@ export default function Island() {
               }}
             >
               <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-                <span style={{ fontSize: 15, fontWeight: 700, color: '#ffffff', lineHeight: 1.2 }}>
+                <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--island-text-color, #0f172a)', lineHeight: 1.2 }}>
                   {prayerAlert.prayerName}
                 </span>
                 <span style={{ fontSize: 11.5, color: '#9ca3af', lineHeight: 1.2 }}>
                   It's time to pray
                 </span>
               </div>
-              <span style={{ fontSize: 16, fontWeight: 700, color: '#ffffff', letterSpacing: '-0.01em' }}>
+              <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--island-text-color, #0f172a)', letterSpacing: '-0.01em' }}>
                 {prayerAlert.time}
               </span>
             </motion.div>
-          ) : (isPlaying || showPausedQuickView) && !alert && !chargingAlert && !bluetoothAlert && !cameraAlert && !microphoneAlert && !keyLockAlert && !usbAlert && !notificationAlert && !prayerAlert && !isTimerRunning && timerSeconds === 0 ? (
+          ) : vikunjaAlert && !keyLockAlert && !usbAlert ? (
+            <motion.div
+              key={`vikunja-alert-${vikunjaAlert.id}`}
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.16 }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                width: '100%',
+                padding: '0 14px',
+                gap: 8,
+                boxSizing: 'border-box',
+                overflow: 'hidden',
+                cursor: 'pointer'
+              }}
+              onClick={(e) => {
+                e.stopPropagation();
+                setVikunjaAlert(null);
+                if (vikunjaAlertTimeout.current) {
+                  clearTimeout(vikunjaAlertTimeout.current);
+                  vikunjaAlertTimeout.current = null;
+                }
+                setMode('large');
+                setTabState([18, 1]);
+              }}
+            >
+              <div style={{
+                width: 24,
+                height: 24,
+                borderRadius: '50%',
+                background: 'linear-gradient(135deg, #1967d2 0%, #3b82f6 100%)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+                boxShadow: '0 2px 6px rgba(25, 103, 210, 0.35)'
+              }}>
+                <Check size={13} color="#ffffff" strokeWidth={2.5} />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1, gap: 1 }}>
+                <span style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#60a5fa', lineHeight: 1 }}>
+                  AKKarya • {vikunjaAlert.label}
+                </span>
+                <span style={{ fontSize: 12, fontWeight: 600, color: textColor, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.2 }}>
+                  {vikunjaAlert.title}
+                </span>
+              </div>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setVikunjaAlert(null);
+                  if (vikunjaAlertTimeout.current) {
+                    clearTimeout(vikunjaAlertTimeout.current);
+                    vikunjaAlertTimeout.current = null;
+                  }
+                }}
+                style={{
+                  width: 20,
+                  height: 20,
+                  borderRadius: '50%',
+                  background: 'color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)',
+                  border: 'none',
+                  color: textColor,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                  padding: 0,
+                  opacity: 0.75
+                }}
+                title="Tutup"
+              >
+                <X size={11} strokeWidth={2.5} />
+              </button>
+            </motion.div>
+          ) : isUpdateBanner && !keyLockAlert && !usbAlert ? (
+            <motion.div
+              key={`update-banner-${updateInfo?.version || 'available'}`}
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.16 }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                width: '100%',
+                padding: '0 14px',
+                gap: 8,
+                boxSizing: 'border-box',
+                overflow: 'hidden',
+                cursor: 'pointer'
+              }}
+              onClick={(e) => {
+                e.stopPropagation();
+                setSettingsTab('updates');
+                setMode('large');
+                setTabState([9, 1]);
+              }}
+            >
+              <div style={{
+                width: 24,
+                height: 24,
+                borderRadius: '50%',
+                background: 'linear-gradient(135deg, #2563eb 0%, #60a5fa 100%)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+                boxShadow: '0 2px 6px rgba(37, 99, 235, 0.35)'
+              }}>
+                <Sparkles size={13} color="#ffffff" />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1, gap: 1 }}>
+                <span style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#60a5fa', lineHeight: 1 }}>
+                  Update Available
+                </span>
+                <span style={{ fontSize: 12, fontWeight: 600, color: textColor, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.2 }}>
+                  Quick Pill v{updateInfo?.version || 'New'} ready
+                </span>
+              </div>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSettingsTab('updates');
+                  setMode('large');
+                  setTabState([9, 1]);
+                }}
+                style={{
+                  padding: '3px 8px',
+                  borderRadius: 12,
+                  background: '#2563eb',
+                  border: 'none',
+                  color: '#ffffff',
+                  fontSize: 10,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  flexShrink: 0
+                }}
+              >
+                Update
+              </button>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setUpdateBannerDismissed(true);
+                }}
+                style={{
+                  width: 20,
+                  height: 20,
+                  borderRadius: '50%',
+                  background: 'color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)',
+                  border: 'none',
+                  color: textColor,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                  padding: 0,
+                  opacity: 0.75
+                }}
+                title="Dismiss"
+              >
+                <X size={11} strokeWidth={2.5} />
+              </button>
+            </motion.div>
+          ) : (isPlaying || showPausedQuickView) && !alert && !chargingAlert && !bluetoothAlert && !cameraAlert && !microphoneAlert && !keyLockAlert && !usbAlert && !notificationAlert && !prayerAlert && !vikunjaAlert && !isUpdateBanner && !isTimerRunning && timerSeconds === 0 ? (
             <motion.div
               key={spotifyTrack?.name ? `playing-${spotifyTrack.name}-${spotifyTrack.artist}` : "playing"}
               initial={{ opacity: 0, scale: 0.99 }}
@@ -5740,7 +6026,7 @@ export default function Island() {
                     />
                   </div>
                 ) : (
-                  <div style={{ width: 24, height: 24, borderRadius: '50%', backgroundColor: 'rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, flexShrink: 0 }}>
+                  <div style={{ width: 24, height: 24, borderRadius: '50%', backgroundColor: 'color-mix(in srgb, var(--island-text-color, #0f172a) 10%, transparent)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, flexShrink: 0 }}>
                     <Music size={14} color={textColor} />
                   </div>
                 )}
@@ -5798,7 +6084,7 @@ export default function Island() {
                         height: 24,
                         borderRadius: 12,
                         border: 'none',
-                        background: 'rgba(255,255,255,0.2)',
+                        background: 'color-mix(in srgb, var(--island-text-color, #0f172a) 20%, transparent)',
                         backdropFilter: 'blur(10px)',
                         display: 'flex',
                         alignItems: 'center',
@@ -6037,7 +6323,7 @@ export default function Island() {
                       >
                         <Search size={11} color={searchAccent} />
                       </div>
-                      <span style={{ fontSize: 12, fontWeight: 700, color: '#ffffff', letterSpacing: '-0.1px' }}>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--island-text-color, #0f172a)', letterSpacing: '-0.1px' }}>
                         Web & URL Command
                       </span>
                     </div>
@@ -6070,7 +6356,7 @@ export default function Island() {
                       boxShadow: `
                         0 6px 16px rgba(0, 0, 0, 0.75),
                         inset 0 4px 10px rgba(0, 0, 0, 0.95),
-                        inset 0 -1px 1px rgba(255, 255, 255, 0.06)
+                        inset 0 -1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)
                       `,
                       display: 'flex',
                       alignItems: 'center',
@@ -6101,7 +6387,7 @@ export default function Island() {
                         boxShadow: 'none',
                         padding: 0,
                         margin: 0,
-                        color: '#ffffff',
+                        color: 'var(--island-text-color, #0f172a)',
                         fontSize: 13.5,
                         fontWeight: 500,
                         fontFamily: iosFontStack
@@ -6120,7 +6406,7 @@ export default function Island() {
                         border: '1px solid rgba(218, 58, 40, 0.48)',
                         boxShadow: `
                           0 4px 10px rgba(0, 0, 0, 0.75),
-                          inset 0 1px 1px rgba(255, 255, 255, 0.2),
+                          inset 0 1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 20%, transparent),
                           inset 0 -1.5px 2px rgba(0, 0, 0, 0.85)
                         `,
                         color: searchAccent,
@@ -6155,10 +6441,10 @@ export default function Island() {
                           height: 27,
                           borderRadius: 9,
                           background: 'linear-gradient(180deg, #1d1e26 0%, #121318 100%)',
-                          border: '1px solid rgba(255, 255, 255, 0.09)',
+                          border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 9%, transparent)',
                           boxShadow: `
                             0 4px 9px rgba(0, 0, 0, 0.7),
-                            inset 0 1px 1px rgba(255, 255, 255, 0.12),
+                            inset 0 1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 12%, transparent),
                             inset 0 -1px 2px rgba(0, 0, 0, 0.85)
                           `,
                           color: 'rgba(255, 255, 255, 0.88)',
@@ -6322,11 +6608,11 @@ export default function Island() {
                         ? 'linear-gradient(155deg, #181921 0%, #0e1015 55%, #08090d 100%)'
                         : 'linear-gradient(155deg, #2b2514 0%, #17150c 55%, #0b0905 100%)',
                       border: isNightTime
-                        ? '1px solid rgba(255, 255, 255, 0.09)'
+                        ? '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 9%, transparent)'
                         : '1px solid rgba(255, 216, 1, 0.25)',
                       boxShadow: `
                         0 8px 20px rgba(0, 0, 0, 0.85),
-                        inset 0 1px 1px rgba(255, 255, 255, 0.12),
+                        inset 0 1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 12%, transparent),
                         inset 0 -2px 4px rgba(0, 0, 0, 0.9)
                       `,
                       display: 'flex',
@@ -6360,7 +6646,7 @@ export default function Island() {
                           style={{
                             fontSize: 9.5,
                             fontWeight: 600,
-                            color: 'rgba(255, 255, 255, 0.45)',
+                            color: 'color-mix(in srgb, var(--island-text-color, #0f172a) 45%, transparent)',
                             marginTop: 2.5
                           }}
                         >
@@ -6373,11 +6659,11 @@ export default function Island() {
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, margin: '2px 0' }}>
                       {/* Left: Stacked Condition Typography */}
                       <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.05 }}>
-                        <span style={{ fontSize: 13.5, fontWeight: 900, color: '#ffffff', letterSpacing: '0.4px', textTransform: 'uppercase' }}>
+                        <span style={{ fontSize: 13.5, fontWeight: 900, color: 'var(--island-text-color, #0f172a)', letterSpacing: '0.4px', textTransform: 'uppercase' }}>
                           {firstWord}
                         </span>
                         {restWords ? (
-                          <span style={{ fontSize: 13.5, fontWeight: 900, color: '#ffffff', letterSpacing: '0.4px', textTransform: 'uppercase' }}>
+                          <span style={{ fontSize: 13.5, fontWeight: 900, color: 'var(--island-text-color, #0f172a)', letterSpacing: '0.4px', textTransform: 'uppercase' }}>
                             {restWords}
                           </span>
                         ) : null}
@@ -6409,21 +6695,21 @@ export default function Island() {
                     </div>
 
                     {/* Bottom Row: Wind & Humidity */}
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 2, borderTop: '1px solid rgba(255, 255, 255, 0.06)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 2, borderTop: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)' }}>
                       {/* Wind */}
                       <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                         <Wind size={13} color={isNightTime ? "#93c5fd" : "#FFD801"} style={{ opacity: 0.85 }} />
                         <div style={{ display: 'flex', flexDirection: 'column' }}>
-                          <span style={{ fontSize: 7.5, fontWeight: 800, color: 'rgba(255, 255, 255, 0.42)', letterSpacing: '0.5px' }}>WIND</span>
-                          <span style={{ fontSize: 9.5, fontWeight: 700, color: '#ffffff' }}>{windVal}</span>
+                          <span style={{ fontSize: 7.5, fontWeight: 800, color: 'color-mix(in srgb, var(--island-text-color, #0f172a) 42%, transparent)', letterSpacing: '0.5px' }}>WIND</span>
+                          <span style={{ fontSize: 9.5, fontWeight: 700, color: 'var(--island-text-color, #0f172a)' }}>{windVal}</span>
                         </div>
                       </div>
                       {/* Humidity */}
                       <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                         <Droplets size={13} color={isNightTime ? "#93c5fd" : "#FFD801"} style={{ opacity: 0.85 }} />
                         <div style={{ display: 'flex', flexDirection: 'column' }}>
-                          <span style={{ fontSize: 7.5, fontWeight: 800, color: 'rgba(255, 255, 255, 0.42)', letterSpacing: '0.5px' }}>HUMIDITY</span>
-                          <span style={{ fontSize: 9.5, fontWeight: 700, color: '#ffffff' }}>{humidityVal}</span>
+                          <span style={{ fontSize: 7.5, fontWeight: 800, color: 'color-mix(in srgb, var(--island-text-color, #0f172a) 42%, transparent)', letterSpacing: '0.5px' }}>HUMIDITY</span>
+                          <span style={{ fontSize: 9.5, fontWeight: 700, color: 'var(--island-text-color, #0f172a)' }}>{humidityVal}</span>
                         </div>
                       </div>
                     </div>
@@ -6458,8 +6744,8 @@ export default function Island() {
                         {locName}
                       </span>
                       <div style={{ fontSize: 10, fontFamily: iosFontStack }}>
-                        <span style={{ color: 'rgba(255, 255, 255, 0.48)' }}>{dateStr}, </span>
-                        <span style={{ color: '#ffffff', fontWeight: 700 }}>{timeStr}</span>
+                        <span style={{ color: 'color-mix(in srgb, var(--island-text-color, #0f172a) 48%, transparent)' }}>{dateStr}, </span>
+                        <span style={{ color: 'var(--island-text-color, #0f172a)', fontWeight: 700 }}>{timeStr}</span>
                       </div>
                     </div>
 
@@ -6488,10 +6774,10 @@ export default function Island() {
                               ? (isNightTime
                                 ? '1px solid rgba(212, 236, 250, 0.24)'
                                 : '1px solid rgba(255, 216, 1, 0.32)')
-                              : '1px solid rgba(255, 255, 255, 0.06)',
+                              : '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)',
                             boxShadow: fc.isActive
-                              ? `0 4px 10px rgba(0, 0, 0, 0.65), inset 0 1px 1px rgba(255, 255, 255, 0.15), inset 0 -1px 2px rgba(0, 0, 0, 0.8)`
-                              : `0 2px 6px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.07)`,
+                              ? `0 4px 10px rgba(0, 0, 0, 0.65), inset 0 1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 15%, transparent), inset 0 -1px 2px rgba(0, 0, 0, 0.8)`
+                              : `0 2px 6px rgba(0, 0, 0, 0.5), inset 0 1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 7%, transparent)`,
                             transition: 'all 0.12s ease'
                           }}
                         >
@@ -6526,10 +6812,10 @@ export default function Island() {
 
                           {/* Right: High & Low Temperature */}
                           <div style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
-                            <span style={{ fontSize: 12, fontWeight: 800, color: '#ffffff' }}>
+                            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--island-text-color, #0f172a)' }}>
                               {fc.hi}
                             </span>
-                            <span style={{ fontSize: 9.5, fontWeight: 600, color: 'rgba(255, 255, 255, 0.42)' }}>
+                            <span style={{ fontSize: 9.5, fontWeight: 600, color: 'color-mix(in srgb, var(--island-text-color, #0f172a) 42%, transparent)' }}>
                               {fc.lo}
                             </span>
                           </div>
@@ -6622,7 +6908,7 @@ export default function Island() {
                       <span style={{
                         fontSize: 26,
                         fontWeight: 600,
-                        color: '#ffffff',
+                        color: 'var(--island-text-color, #0f172a)',
                         letterSpacing: '-0.6px',
                         lineHeight: 1.12,
                         marginTop: 1,
@@ -6639,7 +6925,7 @@ export default function Island() {
                     <div style={{
                       width: '92%',
                       height: 1,
-                      background: 'rgba(255, 255, 255, 0.22)',
+                      background: 'color-mix(in srgb, var(--island-text-color, #0f172a) 22%, transparent)',
                       marginBottom: 8,
                       flexShrink: 0
                     }} />
@@ -6668,7 +6954,7 @@ export default function Island() {
                           <span style={{
                             fontSize: 16,
                             fontWeight: 600,
-                            color: '#ffffff',
+                            color: 'var(--island-text-color, #0f172a)',
                             letterSpacing: '-0.3px',
                             lineHeight: 1.15,
                             marginTop: 1,
@@ -6742,7 +7028,7 @@ export default function Island() {
                       padding: '8px 10px',
                       boxShadow: `
                         0 8px 18px rgba(0, 0, 0, 0.8),
-                        inset 0 1px 1px rgba(255, 255, 255, 0.14),
+                        inset 0 1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 14%, transparent),
                         inset 0 -2px 4px rgba(0, 0, 0, 0.85)
                       `,
                       display: 'flex',
@@ -6765,7 +7051,7 @@ export default function Island() {
                           }}>
                             <SlidersHorizontal size={10} color="#c084fc" />
                           </div>
-                          <span style={{ fontSize: 10.5, fontWeight: 800, color: '#ffffff', letterSpacing: '0.4px', textTransform: 'uppercase' }}>
+                          <span style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--island-text-color, #0f172a)', letterSpacing: '0.4px', textTransform: 'uppercase' }}>
                             Studio Mixer
                           </span>
                         </div>
@@ -6798,7 +7084,7 @@ export default function Island() {
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'space-between',
-                            color: '#ffffff',
+                            color: 'var(--island-text-color, #0f172a)',
                             cursor: 'pointer',
                             fontSize: 10,
                             fontWeight: 600,
@@ -6879,7 +7165,7 @@ export default function Island() {
                         padding: '3px 6px',
                         borderRadius: 8,
                         background: '#09080d',
-                        border: '1px solid rgba(255, 255, 255, 0.06)',
+                        border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)',
                         boxShadow: 'inset 0 2px 6px rgba(0,0,0,0.9)'
                       }}>
                         <button
@@ -6943,7 +7229,7 @@ export default function Island() {
                           background: 'transparent',
                           border: 'none',
                           outline: 'none',
-                          color: '#ffffff',
+                          color: 'var(--island-text-color, #0f172a)',
                           fontSize: 10.5,
                           fontFamily: iosFontStack,
                           minWidth: 0
@@ -6987,7 +7273,7 @@ export default function Island() {
                       padding: '6px 7px',
                       borderRadius: 15,
                       background: 'linear-gradient(180deg, #09080d 0%, #0d0c13 100%)',
-                      border: '1px solid rgba(255, 255, 255, 0.07)',
+                      border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 7%, transparent)',
                       boxShadow: 'inset 0 4px 12px rgba(0, 0, 0, 0.95)',
                       boxSizing: 'border-box'
                     }}
@@ -7005,7 +7291,7 @@ export default function Island() {
                         <span style={{ fontSize: 11.5, fontWeight: 700, color: 'rgba(255,255,255,0.8)' }}>
                           No Active Audio Channels
                         </span>
-                        <span style={{ fontSize: 9.5, color: 'rgba(255,255,255,0.42)' }}>
+                        <span style={{ fontSize: 9.5, color: 'color-mix(in srgb, var(--island-text-color, #0f172a) 42%, transparent)' }}>
                           Play audio in any app to mix its level
                         </span>
                       </div>
@@ -7018,7 +7304,7 @@ export default function Island() {
                         height: '100%',
                         opacity: 0.6
                       }}>
-                        <span style={{ fontSize: 11, fontWeight: 600, color: '#ffffff' }}>
+                        <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--island-text-color, #0f172a)' }}>
                           No channels match "{audioSearch}"
                         </span>
                       </div>
@@ -7038,11 +7324,11 @@ export default function Island() {
                               gap: 9,
                               padding: '5px 8px',
                               background: 'linear-gradient(180deg, #1d1b26 0%, #13111a 100%)',
-                              border: '1px solid rgba(255, 255, 255, 0.09)',
+                              border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 9%, transparent)',
                               borderRadius: 11,
                               boxShadow: `
                                 0 4px 10px rgba(0, 0, 0, 0.7),
-                                inset 0 1px 1px rgba(255, 255, 255, 0.12),
+                                inset 0 1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 12%, transparent),
                                 inset 0 -1px 2px rgba(0, 0, 0, 0.85)
                               `,
                               boxSizing: 'border-box',
@@ -7055,7 +7341,7 @@ export default function Island() {
                               height: 28,
                               borderRadius: 8,
                               background: '#09080d',
-                              border: '1px solid rgba(255, 255, 255, 0.08)',
+                              border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)',
                               boxShadow: 'inset 0 2px 5px rgba(0, 0, 0, 0.9)',
                               display: 'flex',
                               alignItems: 'center',
@@ -7096,7 +7382,7 @@ export default function Island() {
                                   <span style={{
                                     fontSize: 11,
                                     fontWeight: 700,
-                                    color: '#ffffff',
+                                    color: 'var(--island-text-color, #0f172a)',
                                     whiteSpace: 'nowrap',
                                     overflow: 'hidden',
                                     textOverflow: 'ellipsis'
@@ -7216,7 +7502,7 @@ export default function Island() {
             {/* Shelf - Session File Stash */}
             {currentTab === 16 && (
               <ErrorBoundary tabName="Shelf" onGoHome={() => setTabState([2, -1])}>
-                <Shelf accentColor="#38bdf8" />
+                <Shelf accentColor="#38bdf8" textColor={textColor} isLight={isLightTheme} />
               </ErrorBoundary>
             )}
 
@@ -7225,6 +7511,8 @@ export default function Island() {
               <ErrorBoundary tabName="Prayer" onGoHome={() => setTabState([2, -1])}>
                 <Prayer
                   accentColor="#38bdf8"
+                  textColor={textColor}
+                  isLight={isLightTheme}
                   locationName={localStorage.getItem("location") || weatherLocation || "Rangpur"}
                 />
               </ErrorBoundary>
@@ -7232,8 +7520,8 @@ export default function Island() {
 
             {/* Vikunja - Self-Hosted Project Management Tasks */}
             {currentTab === 18 && (
-              <ErrorBoundary tabName="Vikunja" onGoHome={() => setTabState([2, -1])}>
-                <VikunjaTasks accentColor="#10b981" />
+              <ErrorBoundary tabName="AKKarya" onGoHome={() => setTabState([2, -1])}>
+                <VikunjaTasks accentColor="#1967d2" textColor={textColor} isLight={isLightTheme} />
               </ErrorBoundary>
             )}
 
@@ -7324,7 +7612,7 @@ export default function Island() {
                               boxShadow: `
                                 0 10px 24px rgba(0, 0, 0, 0.85),
                                 0 3px 8px rgba(0, 0, 0, 0.7),
-                                inset 0 1.5px 2px rgba(255, 255, 255, 0.22),
+                                inset 0 1.5px 2px color-mix(in srgb, var(--island-text-color, #0f172a) 22%, transparent),
                                 inset 0 -2px 4px rgba(0, 0, 0, 0.9)
                               `,
                               position: 'relative'
@@ -7357,7 +7645,7 @@ export default function Island() {
                                 style={{
                                   position: 'absolute',
                                   inset: 0,
-                                  background: 'linear-gradient(135deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0) 45%)',
+                                  background: 'linear-gradient(135deg, color-mix(in srgb, var(--island-text-color, #0f172a) 12%, transparent) 0%, rgba(255,255,255,0) 45%)',
                                   pointerEvents: 'none'
                                 }}
                               />
@@ -7396,7 +7684,7 @@ export default function Island() {
                                   <Music size={10} color={mediaAccent} />
                                   <span>{appLabel}</span>
                                 </div>
-                                <span style={{ fontSize: 9.5, fontWeight: 600, color: 'rgba(255,255,255,0.45)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                                <span style={{ fontSize: 9.5, fontWeight: 600, color: 'color-mix(in srgb, var(--island-text-color, #0f172a) 45%, transparent)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                                   {spotifyTrack.state === 'playing' ? 'Playing' : 'Paused'}
                                 </span>
                               </div>
@@ -7443,7 +7731,7 @@ export default function Island() {
                                     height: 30,
                                     borderRadius: '50%',
                                     background: 'linear-gradient(180deg, #23232c 0%, #14141a 100%)',
-                                    border: '1px solid rgba(255,255,255,0.12)',
+                                    border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 12%, transparent)',
                                     boxShadow: '0 4px 10px rgba(0,0,0,0.75), inset 0 1px 1px rgba(255,255,255,0.16)',
                                     color: '#ffffff',
                                     cursor: 'pointer',
@@ -7471,7 +7759,7 @@ export default function Island() {
                                     background: `linear-gradient(180deg, ${mediaAccent}38 0%, #191922 100%)`,
                                     border: `1px solid ${mediaAccent}77`,
                                     boxShadow: `0 6px 14px rgba(0,0,0,0.85), 0 0 12px ${mediaAccent}33, inset 0 1px 1px rgba(255,255,255,0.25)`,
-                                    color: '#ffffff',
+                                    color: 'var(--island-text-color, #0f172a)',
                                     cursor: 'pointer',
                                     display: 'flex',
                                     alignItems: 'center',
@@ -7495,7 +7783,7 @@ export default function Island() {
                                     height: 30,
                                     borderRadius: '50%',
                                     background: 'linear-gradient(180deg, #23232c 0%, #14141a 100%)',
-                                    border: '1px solid rgba(255,255,255,0.12)',
+                                    border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 12%, transparent)',
                                     boxShadow: '0 4px 10px rgba(0,0,0,0.75), inset 0 1px 1px rgba(255,255,255,0.16)',
                                     color: '#ffffff',
                                     cursor: 'pointer',
@@ -7571,7 +7859,7 @@ export default function Island() {
                             padding: '12px 16px',
                             boxSizing: 'border-box',
                             background: 'linear-gradient(180deg, #0a0a0e 0%, #111118 100%)',
-                            border: '1px solid rgba(255, 255, 255, 0.07)',
+                            border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 7%, transparent)',
                             boxShadow: 'inset 0 4px 12px rgba(0,0,0,0.92)',
                             display: 'flex',
                             flexDirection: 'column',
@@ -7579,10 +7867,10 @@ export default function Island() {
                           }}
                         >
                           <div>
-                            <div style={{ fontSize: 15, fontWeight: 700, color: '#ffffff', letterSpacing: '-0.2px' }}>
+                            <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--island-text-color, #0f172a)', letterSpacing: '-0.2px' }}>
                               No Active Media Session
                             </div>
-                            <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.52)', marginTop: 2 }}>
+                            <div style={{ fontSize: 11, color: 'color-mix(in srgb, var(--island-text-color, #0f172a) 52%, transparent)', marginTop: 2 }}>
                               Start playback in your favorite player to control it here
                             </div>
                           </div>
@@ -7672,7 +7960,7 @@ export default function Island() {
                       background: 'linear-gradient(145deg, #2d2426 0%, #181416 55%, #0c0a0b 100%)',
                       boxShadow: `
                         0 10px 22px rgba(0, 0, 0, 0.85),
-                        inset 0 1.5px 2px rgba(255, 255, 255, 0.18),
+                        inset 0 1.5px 2px color-mix(in srgb, var(--island-text-color, #0f172a) 18%, transparent),
                         inset 0 -2px 4px rgba(0, 0, 0, 0.9)
                       `,
                       flexShrink: 0,
@@ -7722,7 +8010,7 @@ export default function Island() {
                           style={{
                             fontSize: 8.5,
                             fontWeight: 600,
-                            color: 'rgba(255, 255, 255, 0.55)',
+                            color: 'color-mix(in srgb, var(--island-text-color, #0f172a) 55%, transparent)',
                             lineHeight: 1.1
                           }}
                         >
@@ -7735,7 +8023,7 @@ export default function Island() {
                         style={{
                           fontSize: 40,
                           fontWeight: 800,
-                          color: '#ffffff',
+                          color: 'var(--island-text-color, #0f172a)',
                           letterSpacing: '-1.5px',
                           lineHeight: 1,
                           textShadow: '0 4px 10px rgba(0, 0, 0, 0.9), 0 0 12px rgba(255, 69, 58, 0.18)'
@@ -7753,7 +8041,7 @@ export default function Island() {
                           padding: '1.5px 8px',
                           borderRadius: 999,
                           background: 'rgba(0,0,0,0.55)',
-                          border: '1px solid rgba(255,255,255,0.07)'
+                          border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 7%, transparent)'
                         }}
                       >
                         {todayWeekdayFull}
@@ -7789,7 +8077,7 @@ export default function Island() {
                           height: 18,
                           borderRadius: 6,
                           background: 'linear-gradient(180deg, #22222b 0%, #14141a 100%)',
-                          border: '1px solid rgba(255,255,255,0.1)',
+                          border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 10%, transparent)',
                           color: 'rgba(255,255,255,0.8)',
                           cursor: 'pointer',
                           display: 'flex',
@@ -7800,7 +8088,7 @@ export default function Island() {
                       >
                         <ChevronLeft size={12} />
                       </motion.button>
-                      <span style={{ fontSize: 11.5, fontWeight: 700, color: '#ffffff', letterSpacing: '0.2px' }}>
+                      <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--island-text-color, #0f172a)', letterSpacing: '0.2px' }}>
                         {calendarDate.toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}
                       </span>
                       <motion.button
@@ -7812,7 +8100,7 @@ export default function Island() {
                           height: 18,
                           borderRadius: 6,
                           background: 'linear-gradient(180deg, #22222b 0%, #14141a 100%)',
-                          border: '1px solid rgba(255,255,255,0.1)',
+                          border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 10%, transparent)',
                           color: 'rgba(255,255,255,0.8)',
                           cursor: 'pointer',
                           display: 'flex',
@@ -7835,7 +8123,7 @@ export default function Island() {
                             style={{
                               fontSize: 9.5,
                               fontWeight: 800,
-                              color: isWeekend ? '#ff453a' : 'rgba(255,255,255,0.52)'
+                              color: isWeekend ? '#ff453a' : 'color-mix(in srgb, var(--island-text-color, #0f172a) 52%, transparent)'
                             }}
                           >
                             {day}
@@ -7856,7 +8144,7 @@ export default function Island() {
 
                         let dayCellColor = isWeekend ? '#ff453a' : '#ffffff';
                         if (!item.isCurrentMonth) {
-                          dayCellColor = isWeekend ? 'rgba(255, 69, 58, 0.26)' : 'rgba(255, 255, 255, 0.22)';
+                          dayCellColor = isWeekend ? 'rgba(255, 69, 58, 0.26)' : 'color-mix(in srgb, var(--island-text-color, #0f172a) 22%, transparent)';
                         }
 
                         return (
@@ -7941,7 +8229,7 @@ export default function Island() {
                       border: '1px solid rgba(56, 189, 248, 0.2)',
                       boxShadow: `
                         0 8px 18px rgba(0, 0, 0, 0.8),
-                        inset 0 1px 1px rgba(255, 255, 255, 0.14),
+                        inset 0 1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 14%, transparent),
                         inset 0 -2px 4px rgba(0, 0, 0, 0.85)
                       `,
                       display: 'flex',
@@ -7974,11 +8262,11 @@ export default function Island() {
                                 : '#0a0b10',
                               border: isActive
                                 ? `1px solid ${f.accent}66`
-                                : '1px solid rgba(255, 255, 255, 0.07)',
+                                : '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 7%, transparent)',
                               boxShadow: isActive
-                                ? '0 3px 8px rgba(0,0,0,0.7), inset 0 1px 1px rgba(255,255,255,0.16)'
+                                ? '0 3px 8px rgba(0,0,0,0.7), inset 0 1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 16%, transparent)'
                                 : 'inset 0 2px 5px rgba(0,0,0,0.9)',
-                              color: isActive ? '#ffffff' : 'rgba(255, 255, 255, 0.55)',
+                              color: isActive ? '#ffffff' : 'color-mix(in srgb, var(--island-text-color, #0f172a) 55%, transparent)',
                               cursor: 'pointer',
                               display: 'flex',
                               flexDirection: 'column',
@@ -7987,10 +8275,10 @@ export default function Island() {
                               fontFamily: iosFontStack
                             }}
                           >
-                            <span style={{ fontSize: 9, fontWeight: 700, color: isActive ? f.accent : 'rgba(255,255,255,0.5)' }}>
+                            <span style={{ fontSize: 9, fontWeight: 700, color: isActive ? f.accent : 'color-mix(in srgb, var(--island-text-color, #0f172a) 50%, transparent)' }}>
                               {f.label}
                             </span>
-                            <span style={{ fontSize: 11.5, fontWeight: 800, color: '#ffffff', lineHeight: 1 }}>
+                            <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--island-text-color, #0f172a)', lineHeight: 1 }}>
                               {f.count}
                             </span>
                           </button>
@@ -8013,7 +8301,7 @@ export default function Island() {
                             : 'linear-gradient(180deg, #21232d 0%, #14151c 100%)',
                           border: notificationSnapshot.settings.hidePreviews
                             ? '1px solid rgba(245, 158, 11, 0.45)'
-                            : '1px solid rgba(255, 255, 255, 0.1)',
+                            : '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 10%, transparent)',
                           boxShadow: '0 3px 7px rgba(0,0,0,0.7), inset 0 1px 1px rgba(255,255,255,0.12)',
                           color: notificationSnapshot.settings.hidePreviews ? '#f59e0b' : 'rgba(255,255,255,0.75)',
                           cursor: 'pointer',
@@ -8097,7 +8385,7 @@ export default function Island() {
                       padding: '7px 8px',
                       borderRadius: 16,
                       background: 'linear-gradient(180deg, #090a0f 0%, #0e1017 100%)',
-                      border: '1px solid rgba(255, 255, 255, 0.07)',
+                      border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 7%, transparent)',
                       boxShadow: 'inset 0 4px 12px rgba(0, 0, 0, 0.95)',
                       overflowY: 'auto',
                       overflowX: 'hidden',
@@ -8146,7 +8434,7 @@ export default function Island() {
                             <span style={{ fontSize: 9.5, fontWeight: 700, color: '#25d366', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                               Incoming {notificationSnapshot.incomingCall.callType || 'Voice'} Call
                             </span>
-                            <span style={{ fontSize: 13, fontWeight: 700, color: '#ffffff' }}>
+                            <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--island-text-color, #0f172a)' }}>
                               {notificationSnapshot.incomingCall.title || notificationSnapshot.incomingCall.applicationName}
                             </span>
                             <span style={{ fontSize: 11, color: 'rgba(255, 255, 255, 0.7)' }}>
@@ -8178,10 +8466,10 @@ export default function Island() {
                             type="button"
                             onClick={() => handleExecuteAction(notificationSnapshot.incomingCall.id, 'dismiss')}
                             style={{
-                              background: 'rgba(255, 255, 255, 0.1)',
+                              background: 'color-mix(in srgb, var(--island-text-color, #0f172a) 10%, transparent)',
                               border: 'none',
                               borderRadius: 8,
-                              color: '#ffffff',
+                              color: 'var(--island-text-color, #0f172a)',
                               padding: '6px 9px',
                               fontSize: 12,
                               cursor: 'pointer'
@@ -8211,7 +8499,7 @@ export default function Island() {
                             {notif.applicationIcon ? (
                               <img src={notif.applicationIcon} className="notification-icon" alt="" />
                             ) : (
-                              <div className="notification-icon" style={{ backgroundColor: '#090a0f', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                              <div className="notification-icon" style={{ backgroundColor: '#090a0f', border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                                 <Bell size={14} color="#f59e0b" />
                               </div>
                             )}
@@ -8255,7 +8543,7 @@ export default function Island() {
                           <div key={notif.id} className="notification-card" style={{
                             opacity: 0.82,
                             background: 'linear-gradient(180deg, #181922 0%, #101117 100%)',
-                            border: '1px solid rgba(255, 255, 255, 0.08)',
+                            border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)',
                             boxShadow: '0 4px 10px rgba(0,0,0,0.65), inset 0 1px 1px rgba(255,255,255,0.08)'
                           }}>
                             {notif.applicationIcon ? (
@@ -8336,7 +8624,7 @@ export default function Island() {
                               style={{
                                 cursor: (notif.applicationId || notif.appId) ? 'pointer' : 'default',
                                 background: 'linear-gradient(180deg, #1b1d26 0%, #12131a 100%)',
-                                border: '1px solid rgba(255, 255, 255, 0.09)',
+                                border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 9%, transparent)',
                                 boxShadow: '0 4px 10px rgba(0,0,0,0.7), inset 0 1px 1px rgba(255,255,255,0.12)'
                               }}
                             >
@@ -8345,7 +8633,7 @@ export default function Island() {
                               {notif.applicationIcon || notif.icon ? (
                                 <img src={notif.applicationIcon || notif.icon} className="notification-icon" alt="" />
                               ) : (
-                                <div className="notification-icon" style={{ backgroundColor: '#090a0f', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                <div className="notification-icon" style={{ backgroundColor: '#090a0f', border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                                   <Bell size={14} color="#38bdf8" />
                                 </div>
                               )}
@@ -8436,7 +8724,7 @@ export default function Island() {
                                         left: 0,
                                         marginBottom: 4,
                                         background: '#0e0f15',
-                                        border: '1px solid rgba(255, 255, 255, 0.15)',
+                                        border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 15%, transparent)',
                                         borderRadius: 8,
                                         padding: 4,
                                         display: 'flex',
@@ -8450,9 +8738,9 @@ export default function Island() {
                                             key={mins}
                                             onClick={() => handleSnooze(notif.id, mins)}
                                             style={{
-                                              background: 'rgba(255,255,255,0.08)',
+                                              background: 'color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)',
                                               border: 'none',
-                                              color: '#ffffff',
+                                              color: 'var(--island-text-color, #0f172a)',
                                               fontSize: 10,
                                               fontWeight: 600,
                                               padding: '3px 6px',
@@ -8491,7 +8779,7 @@ export default function Island() {
                                 marginBottom: 8,
                                 padding: '6px 10px',
                                 background: '#0e1017',
-                                border: '1px solid rgba(255, 255, 255, 0.08)',
+                                border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)',
                                 boxShadow: 'inset 0 2px 5px rgba(0,0,0,0.8)',
                                 borderRadius: 10,
                                 display: 'flex',
@@ -8524,7 +8812,7 @@ export default function Island() {
                                 {lowPriorityExpanded && (
                                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 4 }}>
                                     {notificationSnapshot.lowPrioritySummary.items.map(item => (
-                                      <div key={item.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px 6px', background: 'rgba(255,255,255,0.03)', borderRadius: 6 }}>
+                                      <div key={item.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px 6px', background: 'color-mix(in srgb, var(--island-text-color, #0f172a) 3%, transparent)', borderRadius: 6 }}>
                                         <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
                                           <span style={{ fontSize: 10, fontWeight: 600 }}>{item.applicationName}: {item.title}</span>
                                           <span style={{ fontSize: 9, opacity: 0.6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.body}</span>
@@ -8622,7 +8910,7 @@ export default function Island() {
                       border: '1px solid rgba(129, 140, 248, 0.24)',
                       boxShadow: `
                         0 8px 18px rgba(0, 0, 0, 0.8),
-                        inset 0 1px 1px rgba(255, 255, 255, 0.14),
+                        inset 0 1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 14%, transparent),
                         inset 0 -2px 4px rgba(0, 0, 0, 0.85)
                       `,
                       display: 'flex',
@@ -8648,7 +8936,7 @@ export default function Island() {
                           >
                             <List size={11} color="#818cf8" />
                           </div>
-                          <span style={{ fontSize: 12, fontWeight: 700, color: '#ffffff' }}>
+                          <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--island-text-color, #0f172a)' }}>
                             Clip Vault
                           </span>
                         </div>
@@ -8671,7 +8959,7 @@ export default function Island() {
                       <div
                         style={{
                           fontSize: 9.5,
-                          color: 'rgba(255, 255, 255, 0.5)',
+                          color: 'color-mix(in srgb, var(--island-text-color, #0f172a) 50%, transparent)',
                           marginTop: 6,
                           lineHeight: 1.3
                         }}
@@ -8695,7 +8983,7 @@ export default function Island() {
                         border: '1px solid rgba(129, 140, 248, 0.36)',
                         boxShadow: `
                           0 4px 10px rgba(0, 0, 0, 0.75),
-                          inset 0 1px 1px rgba(255, 255, 255, 0.16),
+                          inset 0 1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 16%, transparent),
                           inset 0 -1px 2px rgba(0, 0, 0, 0.85)
                         `,
                         color: '#818cf8',
@@ -8724,7 +9012,7 @@ export default function Island() {
                       padding: '6px 8px',
                       borderRadius: 16,
                       background: 'linear-gradient(180deg, #09090e 0%, #0f0f17 100%)',
-                      border: '1px solid rgba(255, 255, 255, 0.07)',
+                      border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 7%, transparent)',
                       boxShadow: 'inset 0 4px 12px rgba(0, 0, 0, 0.95)',
                       overflowY: 'auto',
                       overflowX: 'hidden',
@@ -8735,7 +9023,7 @@ export default function Island() {
                     {clipboard.length === 0 ? (
                       <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', opacity: 0.55 }}>
                         <List size={22} color="#818cf8" style={{ marginBottom: 4 }} />
-                        <span style={{ fontSize: 12, fontWeight: 700, color: '#ffffff' }}>Clipboard Vault Empty</span>
+                        <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--island-text-color, #0f172a)' }}>Clipboard Vault Empty</span>
                       </div>
                     ) : (
                       clipboard.map((item, index) => (
@@ -8744,14 +9032,14 @@ export default function Island() {
                           key={index}
                           style={{
                             background: 'linear-gradient(180deg, #1b1b26 0%, #12121a 100%)',
-                            border: '1px solid rgba(255, 255, 255, 0.09)',
+                            border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 9%, transparent)',
                             borderRadius: 11,
                             padding: '7px 10px',
                             marginBottom: 6,
                             boxShadow: '0 4px 10px rgba(0,0,0,0.7), inset 0 1px 1px rgba(255,255,255,0.12)'
                           }}
                         >
-                          <p className="clipboard-content" style={{ paddingRight: '62px', color: '#ffffff', fontSize: 12, fontFamily: iosFontStack }}>{item}</p>
+                          <p className="clipboard-content" style={{ paddingRight: '62px', color: 'var(--island-text-color, #0f172a)', fontSize: 12, fontFamily: iosFontStack }}>{item}</p>
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
@@ -8834,7 +9122,7 @@ export default function Island() {
                       padding: '8px 10px',
                       boxShadow: `
                         0 8px 18px rgba(0, 0, 0, 0.8),
-                        inset 0 1px 1px rgba(255, 255, 255, 0.14),
+                        inset 0 1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 14%, transparent),
                         inset 0 -2px 4px rgba(0, 0, 0, 0.85)
                       `,
                       display: 'flex',
@@ -8856,7 +9144,7 @@ export default function Island() {
                           }}>
                             <Check size={12} strokeWidth={3} />
                           </div>
-                          <span style={{ fontSize: 12.5, fontWeight: 700, color: '#ffffff' }}>
+                          <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--island-text-color, #0f172a)' }}>
                             Reminders
                           </span>
                         </div>
@@ -8873,7 +9161,7 @@ export default function Island() {
                           {tasks.length}
                         </span>
                       </div>
-                      <span style={{ fontSize: 10, color: 'rgba(255, 255, 255, 0.55)' }}>
+                      <span style={{ fontSize: 10, color: 'color-mix(in srgb, var(--island-text-color, #0f172a) 55%, transparent)' }}>
                         {tasks.length === 0 ? "All tasks completed" : `${tasks.length} active reminder${tasks.length === 1 ? '' : 's'}`}
                       </span>
                     </div>
@@ -8911,7 +9199,7 @@ export default function Island() {
                           minWidth: 0,
                           height: 26,
                           background: 'none',
-                          color: '#ffffff',
+                          color: 'var(--island-text-color, #0f172a)',
                           border: 'none',
                           fontSize: 11.5,
                           fontWeight: 500,
@@ -8966,7 +9254,7 @@ export default function Island() {
                       padding: '6px 8px',
                       borderRadius: 16,
                       background: 'linear-gradient(180deg, #09090d 0%, #0e0e14 100%)',
-                      border: '1px solid rgba(255, 255, 255, 0.07)',
+                      border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 7%, transparent)',
                       boxShadow: 'inset 0 4px 12px rgba(0, 0, 0, 0.95)',
                       boxSizing: 'border-box'
                     }}
@@ -8984,13 +9272,13 @@ export default function Island() {
                             flexDirection: 'column',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            color: '#ffffff',
+                            color: 'var(--island-text-color, #0f172a)',
                             userSelect: 'none'
                           }}
                         >
                           <CheckCircle2 size={24} color="#34c759" style={{ opacity: 0.9, marginBottom: 4, filter: 'drop-shadow(0 0 8px rgba(52,199,89,0.4))' }} />
-                          <span style={{ fontSize: 12, fontWeight: 700, color: '#ffffff' }}>No pending tasks</span>
-                          <span style={{ fontSize: 10, color: 'rgba(255, 255, 255, 0.45)', marginTop: 2 }}>You're all caught up!</span>
+                          <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--island-text-color, #0f172a)' }}>No pending tasks</span>
+                          <span style={{ fontSize: 10, color: 'color-mix(in srgb, var(--island-text-color, #0f172a) 45%, transparent)', marginTop: 2 }}>You're all caught up!</span>
                         </motion.div>
                       ) : (
                         tasks.map((task, index) => {
@@ -9012,7 +9300,7 @@ export default function Island() {
                                 padding: '6px 10px',
                                 borderRadius: 11,
                                 background: 'linear-gradient(180deg, #1b1b23 0%, #121218 100%)',
-                                border: '1px solid rgba(255, 255, 255, 0.09)',
+                                border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 9%, transparent)',
                                 boxShadow: '0 4px 10px rgba(0,0,0,0.7), inset 0 1px 1px rgba(255,255,255,0.12)',
                                 boxSizing: 'border-box',
                                 flexShrink: 0,
@@ -9051,7 +9339,7 @@ export default function Island() {
                                   style={{
                                     fontSize: 12,
                                     fontWeight: 500,
-                                    color: '#ffffff',
+                                    color: 'var(--island-text-color, #0f172a)',
                                     whiteSpace: 'nowrap',
                                     overflow: 'hidden',
                                     textOverflow: 'ellipsis',
@@ -9134,7 +9422,7 @@ export default function Island() {
                       boxShadow: `
                         0 8px 20px rgba(0, 0, 0, 0.8),
                         inset 0 4px 12px rgba(0, 0, 0, 0.94),
-                        inset 0 1px 1px rgba(255, 255, 255, 0.06)
+                        inset 0 1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)
                       `,
                       display: 'flex',
                       flexDirection: 'column',
@@ -9210,7 +9498,7 @@ export default function Island() {
                         <div style={{
                           fontSize: 10,
                           fontWeight: 700,
-                          color: 'rgba(255, 255, 255, 0.48)',
+                          color: 'color-mix(in srgb, var(--island-text-color, #0f172a) 48%, transparent)',
                           letterSpacing: '0.6px',
                           textTransform: 'uppercase',
                           marginTop: 3
@@ -9267,12 +9555,14 @@ export default function Island() {
               ];
 
               const appleSelectStyle = {
-                background: '#090a0f',
-                border: '1px solid rgba(10, 132, 255, 0.28)',
-                boxShadow: 'inset 0 2px 6px rgba(0, 0, 0, 0.92), 0 1px 1px rgba(255, 255, 255, 0.06)',
+                background: isLightTheme ? '#f1f5f9' : '#090a0f',
+                border: isLightTheme ? '1px solid rgba(15, 23, 42, 0.16)' : '1px solid rgba(10, 132, 255, 0.28)',
+                boxShadow: isLightTheme
+                  ? '0 1px 2px rgba(15, 23, 42, 0.06)'
+                  : 'inset 0 2px 6px rgba(0, 0, 0, 0.92), 0 1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)',
                 borderRadius: 8,
                 padding: '4px 8px',
-                color: '#ffffff',
+                color: textColor,
                 fontSize: 11.5,
                 fontWeight: 600,
                 outline: 'none',
@@ -9281,12 +9571,16 @@ export default function Island() {
               };
 
               const settingsGroupCardStyle = {
-                background: 'linear-gradient(180deg, #161822 0%, #0e1017 100%)',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
+                background: isLightTheme
+                  ? 'linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)'
+                  : 'linear-gradient(180deg, #161822 0%, #0e1017 100%)',
+                border: isLightTheme ? '1px solid rgba(15, 23, 42, 0.10)' : '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)',
                 borderRadius: 12,
-                boxShadow: `
+                boxShadow: isLightTheme
+                  ? '0 2px 8px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9)'
+                  : `
                   0 6px 14px rgba(0, 0, 0, 0.78),
-                  inset 0 1px 1px rgba(255, 255, 255, 0.12),
+                  inset 0 1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 12%, transparent),
                   inset 0 -1.5px 3px rgba(0, 0, 0, 0.9)
                 `,
                 overflow: 'hidden'
@@ -9295,11 +9589,11 @@ export default function Island() {
               const settingsInputTroughStyle = {
                 padding: '3px 8px',
                 fontSize: 11,
-                background: '#08090d',
+                background: isLightTheme ? '#f1f5f9' : '#08090d',
                 borderRadius: 7,
                 color: textColor,
-                border: '1px solid rgba(255, 255, 255, 0.1)',
-                boxShadow: 'inset 0 2px 6px rgba(0, 0, 0, 0.92)',
+                border: isLightTheme ? '1px solid rgba(15, 23, 42, 0.14)' : '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 10%, transparent)',
+                boxShadow: isLightTheme ? 'inset 0 1px 2px rgba(15, 23, 42, 0.06)' : 'inset 0 2px 6px rgba(0, 0, 0, 0.92)',
                 outline: 'none',
                 fontFamily: iosFontStack
               };
@@ -9370,7 +9664,7 @@ export default function Island() {
                               ? '1px solid rgba(10, 132, 255, 0.42)'
                               : '1px solid transparent',
                             boxShadow: isActive
-                              ? '0 3px 8px rgba(0, 0, 0, 0.75), inset 0 1px 1px rgba(255, 255, 255, 0.16)'
+                              ? '0 3px 8px rgba(0, 0, 0, 0.75), inset 0 1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 16%, transparent)'
                               : 'none',
                             color: isActive ? '#ffffff' : 'rgba(255, 255, 255, 0.62)',
                             fontSize: 11.5,
@@ -9409,7 +9703,7 @@ export default function Island() {
                       height: '100%',
                       borderRadius: 14,
                       background: 'linear-gradient(180deg, #090a0f 0%, #101219 100%)',
-                      border: '1px solid rgba(255, 255, 255, 0.07)',
+                      border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 7%, transparent)',
                       boxShadow: 'inset 0 4px 12px rgba(0, 0, 0, 0.94), 0 4px 12px rgba(0, 0, 0, 0.6)',
                       overflowY: 'auto',
                       overflowX: 'hidden',
@@ -9429,7 +9723,7 @@ export default function Island() {
                           General Preferences
                         </div>
                         <div style={settingsGroupCardStyle}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)' }}>
                             <span style={{ fontSize: 12, fontWeight: 500, color: textColor }}>12/24 Hour Format</span>
                             <AppleSegmented
                               value={hourFormat ? "12-hr" : "24-hr"}
@@ -9437,7 +9731,7 @@ export default function Island() {
                               onChange={(val) => handleHourFormatChange({ target: { value: val } })}
                             />
                           </div>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: displays.length > 0 ? '1px solid rgba(255,255,255,0.06)' : 'none' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: displays.length > 0 ? '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)' : 'none' }}>
                             <span style={{ fontSize: 12, fontWeight: 500, color: textColor }}>Auto Launch on Boot</span>
                             <AppleSwitch
                               checked={autoLaunchEnabled}
@@ -9469,19 +9763,19 @@ export default function Island() {
                           Appearance & Theme
                         </div>
                         <div style={settingsGroupCardStyle}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)' }}>
                             <span style={{ fontSize: 12, fontWeight: 500, color: textColor }}>Theme</span>
                             <select
-                              value={theme}
+                              value={theme === "default" || theme === "none" ? "light" : theme}
                               onChange={(e) => setTheme(e.target.value)}
                               style={appleSelectStyle}
                             >
-                              <option value="none" style={{ background: '#11131a', color: '#fff' }}>Default</option>
-                              <option value="sleek-black" style={{ background: '#11131a', color: '#fff' }}>Sleek Black</option>
-                              <option value="win95" style={{ background: '#11131a', color: '#fff' }}>Windows 95</option>
+                              <option value="light" style={{ background: isLightTheme ? '#ffffff' : '#11131a', color: isLightTheme ? '#0f172a' : '#ffffff' }}>Light (Default)</option>
+                              <option value="sleek-black" style={{ background: isLightTheme ? '#ffffff' : '#11131a', color: isLightTheme ? '#0f172a' : '#ffffff' }}>Sleek Black</option>
+                              <option value="win95" style={{ background: isLightTheme ? '#ffffff' : '#11131a', color: isLightTheme ? '#0f172a' : '#ffffff' }}>Windows 95</option>
                             </select>
                           </div>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)' }}>
                             <div style={{ display: 'flex', flexDirection: 'column' }}>
                               <span style={{ fontSize: 12, fontWeight: 500, color: textColor }}>Always on Top</span>
                               <span style={{ fontSize: 9.5, opacity: 0.6, color: textColor }}>Stay above other windows at all times</span>
@@ -9491,21 +9785,21 @@ export default function Island() {
                               onChange={(checked) => handleAlwaysOnTopChange({ target: { value: checked ? "true" : "false" } })}
                             />
                           </div>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)' }}>
                             <span style={{ fontSize: 12, fontWeight: 500, color: textColor }}>Island Border</span>
                             <AppleSwitch
                               checked={islandBorderEnabled}
                               onChange={(checked) => handleIslandBorderChange({ target: { value: checked ? "true" : "false" } })}
                             />
                           </div>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)' }}>
                             <span style={{ fontSize: 12, fontWeight: 500, color: textColor }}>Hide When Inactive</span>
                             <AppleSwitch
                               checked={hideNotActiveIslandEnabled}
                               onChange={(checked) => handlehideNotActiveIslandChange({ target: { value: checked ? "true" : "false" } })}
                             />
                           </div>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                               <div style={{ width: 13, height: 13, borderRadius: '50%', background: bgColor, border: '1px solid rgba(255,255,255,0.2)', boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.8)' }} />
                               <span style={{ fontSize: 12, fontWeight: 500, color: textColor }}>Island Color</span>
@@ -9518,7 +9812,7 @@ export default function Island() {
                               onChange={handleBgColorChange}
                             />
                           </div>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                               <div style={{ width: 13, height: 13, borderRadius: '50%', background: textColor, border: '1px solid rgba(255,255,255,0.2)', boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.8)' }} />
                               <span style={{ fontSize: 12, fontWeight: 500, color: textColor }}>Text Color</span>
@@ -9584,10 +9878,10 @@ export default function Island() {
                                       : 'linear-gradient(180deg, #1c1f2b 0%, #12141c 100%)',
                                     border: isSel
                                       ? '1px solid rgba(10, 132, 255, 0.55)'
-                                      : '1px solid rgba(255, 255, 255, 0.08)',
+                                      : '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)',
                                     boxShadow: isSel
-                                      ? '0 3px 8px rgba(0, 0, 0, 0.8), inset 0 1px 1px rgba(255, 255, 255, 0.2)'
-                                      : '0 2px 5px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.08)',
+                                      ? '0 3px 8px rgba(0, 0, 0, 0.8), inset 0 1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 20%, transparent)'
+                                      : '0 2px 5px rgba(0, 0, 0, 0.6), inset 0 1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)',
                                     color: isSel ? '#60a5fa' : 'rgba(255, 255, 255, 0.72)',
                                     fontSize: 10.5,
                                     fontWeight: isSel ? 700 : 600,
@@ -9601,7 +9895,7 @@ export default function Island() {
                             })}
                           </div>
 
-                          <div style={{ width: '100%', height: 1, background: 'rgba(255,255,255,0.06)' }} />
+                          <div style={{ width: '100%', height: 1, background: 'color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)' }} />
 
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                             <span style={{ fontSize: 12, fontWeight: 500, color: textColor }}>Free (Manual) Position</span>
@@ -9690,7 +9984,7 @@ export default function Island() {
                                 className={`tab-order-item ${isHidden ? 'hidden' : ''}`}
                                 style={{
                                   padding: '4px 8px',
-                                  borderBottom: i < tabOrder.length - 1 ? '1px solid rgba(255,255,255,0.06)' : 'none',
+                                  borderBottom: i < tabOrder.length - 1 ? '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)' : 'none',
                                   cursor: 'grab'
                                 }}
                                 draggable
@@ -9703,7 +9997,7 @@ export default function Island() {
                                 }}
                                 onDragOver={(e) => {
                                   e.preventDefault();
-                                  e.currentTarget.style.background = 'rgba(255,255,255,0.1)';
+                                  e.currentTarget.style.background = 'color-mix(in srgb, var(--island-text-color, #0f172a) 10%, transparent)';
                                 }}
                                 onDragLeave={(e) => {
                                   e.currentTarget.style.background = '';
@@ -9778,7 +10072,7 @@ export default function Island() {
                             <div style={{ fontSize: 11, fontWeight: 800, color: '#60a5fa', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
                               Tab Shortcuts
                             </div>
-                            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)', marginTop: 1 }}>
+                            <div style={{ fontSize: 10, color: 'color-mix(in srgb, var(--island-text-color, #0f172a) 45%, transparent)', marginTop: 1 }}>
                               Press Alt + [Letter] to open any tab instantly. Ctrl is reserved for Click-Through.
                             </div>
                           </div>
@@ -9791,7 +10085,7 @@ export default function Island() {
                               gap: 4,
                               padding: '4px 8px',
                               background: 'linear-gradient(180deg, #1e212e 0%, #13151e 100%)',
-                              border: '1px solid rgba(255, 255, 255, 0.14)',
+                              border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 14%, transparent)',
                               boxShadow: '0 3px 8px rgba(0, 0, 0, 0.7), inset 0 1px 1px rgba(255, 255, 255, 0.14)',
                               borderRadius: 7,
                               color: 'rgba(255, 255, 255, 0.85)',
@@ -9843,7 +10137,7 @@ export default function Island() {
                                   alignItems: 'center',
                                   justifyContent: 'space-between',
                                   padding: '6px 12px',
-                                  borderBottom: i < TABS.length - 1 ? '1px solid rgba(255,255,255,0.06)' : 'none',
+                                  borderBottom: i < TABS.length - 1 ? '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)' : 'none',
                                   background: isRecording ? 'rgba(10, 132, 255, 0.14)' : 'transparent',
                                   transition: 'background 0.15s ease'
                                 }}
@@ -9855,7 +10149,7 @@ export default function Island() {
                                     height: 24,
                                     borderRadius: 7,
                                     background: '#090a0f',
-                                    border: '1px solid rgba(255, 255, 255, 0.08)',
+                                    border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)',
                                     boxShadow: 'inset 0 2px 5px rgba(0, 0, 0, 0.9)',
                                     display: 'flex',
                                     alignItems: 'center',
@@ -9901,7 +10195,7 @@ export default function Island() {
                                         style={{
                                           padding: '3px 6px',
                                           borderRadius: 6,
-                                          background: 'rgba(255,255,255,0.1)',
+                                          background: 'color-mix(in srgb, var(--island-text-color, #0f172a) 10%, transparent)',
                                           border: 'none',
                                           color: 'rgba(255,255,255,0.7)',
                                           fontSize: 10,
@@ -9925,7 +10219,7 @@ export default function Island() {
                                         gap: 4,
                                         padding: '3px 7px',
                                         background: '#090a0f',
-                                        border: '1px solid rgba(255, 255, 255, 0.12)',
+                                        border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 12%, transparent)',
                                         boxShadow: 'inset 0 2px 5px rgba(0, 0, 0, 0.9)',
                                         borderRadius: 6,
                                         cursor: 'pointer',
@@ -9943,7 +10237,7 @@ export default function Island() {
                                                 fontWeight: 700,
                                                 padding: '1px 5px',
                                                 borderRadius: 4,
-                                                background: p === 'Alt' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(10, 132, 255, 0.25)',
+                                                background: p === 'Alt' ? 'color-mix(in srgb, var(--island-text-color, #0f172a) 10%, transparent)' : 'rgba(10, 132, 255, 0.25)',
                                                 color: p === 'Alt' ? 'rgba(255, 255, 255, 0.85)' : '#60a5fa',
                                                 fontFamily: 'monospace',
                                                 letterSpacing: '0.04em'
@@ -9954,7 +10248,7 @@ export default function Island() {
                                           ))}
                                         </div>
                                       ) : (
-                                        <span style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.4)', fontStyle: 'italic' }}>
+                                        <span style={{ fontSize: 10.5, color: 'color-mix(in srgb, var(--island-text-color, #0f172a) 40%, transparent)', fontStyle: 'italic' }}>
                                           None (Click to record)
                                         </span>
                                       )}
@@ -9975,28 +10269,28 @@ export default function Island() {
                           Features & Alerts
                         </div>
                         <div style={settingsGroupCardStyle}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)' }}>
                             <span style={{ fontSize: 12, fontWeight: 500, color: textColor }}>Low Battery Alerts</span>
                             <AppleSwitch
                               checked={batteryAlertsEnabled}
                               onChange={(checked) => handleBatteryAlertsChange({ target: { value: checked ? "true" : "false" } })}
                             />
                           </div>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)' }}>
                             <span style={{ fontSize: 12, fontWeight: 500, color: textColor }}>Standby Mode</span>
                             <AppleSwitch
                               checked={standbyBorderEnabled}
                               onChange={(checked) => handleStandbyChange({ target: { value: checked ? "true" : "false" } })}
                             />
                           </div>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)' }}>
                             <span style={{ fontSize: 12, fontWeight: 500, color: textColor }}>Large Standby Mode</span>
                             <AppleSwitch
                               checked={largeStandbyEnabled}
                               onChange={(checked) => handleLargeStandbyChange({ target: { value: checked ? "true" : "false" } })}
                             />
                           </div>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)' }}>
                             <span style={{ fontSize: 12, fontWeight: 500, color: textColor }}>Show Info When Idle</span>
                             <AppleSwitch
                               checked={showInfoWhenIdleEnabled}
@@ -10021,7 +10315,7 @@ export default function Island() {
                           Weather Preferences
                         </div>
                         <div style={settingsGroupCardStyle}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)' }}>
                             <span style={{ fontSize: 12, fontWeight: 500, color: textColor }}>Location</span>
                             <input
                               className="select-input"
@@ -10184,7 +10478,7 @@ export default function Island() {
                             display: 'flex',
                             flexDirection: 'column'
                           }}>
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)' }}>
                               <div style={{ display: 'flex', flexDirection: 'column' }}>
                                 <span style={{ fontSize: 12, fontWeight: 500, color: textColor }}>Auto-Download & Install</span>
                                 <span style={{ fontSize: 9.5, opacity: 0.6, color: textColor }}>Automatically apply updates in background</span>

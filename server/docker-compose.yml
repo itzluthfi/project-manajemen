@@ -1,14 +1,112 @@
 services:
-  vikunja:
-    image: vikunja/vikunja:latest
-    container_name: vikunja-server
+  postgres:
+    image: postgres:16-alpine
+    container_name: vikunja-postgres
     environment:
-      VIKUNJA_SERVICE_PUBLICURL: http://localhost:3456
-      VIKUNJA_DATABASE_TYPE: sqlite
-      VIKUNJA_DATABASE_PATH: /db/vikunja.db
-    ports:
-      - "3456:3456"
+      POSTGRES_DB: ${POSTGRES_DB:-vikunja}
+      POSTGRES_USER: ${POSTGRES_USER:-vikunja}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
     volumes:
-      - ./files:/app/vikunja/files
-      - ./db:/db
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-vikunja} -d ${POSTGRES_DB:-vikunja}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - vikunja_internal
     restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: vikunja-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks:
+      - vikunja_internal
+    restart: unless-stopped
+
+  vikunja-init:
+    image: alpine:3.20
+    container_name: vikunja-init
+    command: ["chown", "-R", "1000:0", "/app/vikunja/files"]
+    volumes:
+      - vikunja_files:/app/vikunja/files
+    restart: "no"
+
+  vikunja:
+    image: vikunja/vikunja:2.8.0
+    container_name: vikunja-server
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      vikunja-init:
+        condition: service_completed_successfully
+    environment:
+      VIKUNJA_SERVICE_PUBLICURL: ${VIKUNJA_PUBLIC_URL:-https://project-manajement.sir-l.web.id}
+      VIKUNJA_SERVICE_SECRET: ${VIKUNJA_JWT_SECRET:?VIKUNJA_JWT_SECRET is required}
+      VIKUNJA_DATABASE_TYPE: postgres
+      VIKUNJA_DATABASE_HOST: postgres
+      VIKUNJA_DATABASE_DATABASE: ${POSTGRES_DB:-vikunja}
+      VIKUNJA_DATABASE_USER: ${POSTGRES_USER:-vikunja}
+      VIKUNJA_DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      VIKUNJA_REDIS_ENABLED: "true"
+      VIKUNJA_REDIS_HOST: redis:6379
+      VIKUNJA_WEBHOOKS_ENABLED: "true"
+      VIKUNJA_SERVICE_ENABLEREGISTRATION: ${VIKUNJA_ENABLE_REGISTRATION:-true}
+    ports:
+      - "127.0.0.1:3456:3456"
+    volumes:
+      - vikunja_files:/app/vikunja/files
+    healthcheck:
+      test: ["CMD", "/app/vikunja/vikunja", "healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - vikunja_internal
+    restart: unless-stopped
+
+  realtime-bridge:
+    build:
+      context: ./realtime-bridge
+      dockerfile: Dockerfile
+    container_name: vikunja-realtime-bridge
+    depends_on:
+      vikunja:
+        condition: service_healthy
+    environment:
+      PORT: "3457"
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-}
+      CORS_ORIGIN: ${CORS_ORIGIN:-*}
+    ports:
+      - "127.0.0.1:3457:3457"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3457/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks:
+      - vikunja_internal
+    restart: unless-stopped
+
+volumes:
+  pg_data:
+  redis_data:
+  vikunja_files:
+
+networks:
+  vikunja_internal:
+    driver: bridge

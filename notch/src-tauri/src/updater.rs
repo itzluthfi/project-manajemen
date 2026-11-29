@@ -12,7 +12,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
-const MANIFEST_URL: &str = "https://quickpill.neosparkx.com/version.json";
+const MANIFEST_URL: &str = "https://github.com/itzluthfi/project-manajemen/releases/latest/download/latest.json";
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -28,6 +28,7 @@ pub struct PlatformEntry {
 pub struct UpdateManifest {
     pub version: String,
     pub name: Option<String>,
+    #[serde(alias = "pub_date")]
     pub release_date: Option<String>,
     #[serde(default)]
     pub changelog: Vec<String>,
@@ -38,6 +39,7 @@ pub struct UpdateManifest {
     pub sha256: Option<String>,
     pub size: Option<u64>,
     pub file_name: Option<String>,
+    #[serde(alias = "notes")]
     pub release_notes: Option<String>,
 }
 
@@ -45,12 +47,12 @@ impl UpdateManifest {
     pub fn resolve_platform_keys() -> Vec<&'static str> {
         #[cfg(windows)]
         {
-            vec!["win32-x64"]
+            vec!["win32-x64", "windows-x86_64"]
         }
         #[cfg(target_os = "linux")]
         {
             if std::env::var_os("APPIMAGE").is_some() {
-                return vec!["linux-x64", "linux-appimage", "linux-deb", "linux-rpm"];
+                return vec!["linux-x64", "linux-x86_64", "linux-appimage", "linux-deb", "linux-rpm"];
             }
             if std::path::Path::new("/etc/debian_version").exists()
                 || std::process::Command::new("dpkg")
@@ -59,7 +61,7 @@ impl UpdateManifest {
                     .map(|s| s.success())
                     .unwrap_or(false)
             {
-                return vec!["linux-deb", "linux-x64", "linux-appimage"];
+                return vec!["linux-deb", "linux-x64", "linux-x86_64", "linux-appimage"];
             }
             if std::path::Path::new("/etc/redhat-release").exists()
                 || std::path::Path::new("/etc/fedora-release").exists()
@@ -69,13 +71,13 @@ impl UpdateManifest {
                     .map(|s| s.success())
                     .unwrap_or(false)
             {
-                return vec!["linux-rpm", "linux-x64", "linux-appimage"];
+                return vec!["linux-rpm", "linux-x64", "linux-x86_64", "linux-appimage"];
             }
-            vec!["linux-x64", "linux-appimage", "linux-deb", "linux-rpm"]
+            vec!["linux-x64", "linux-x86_64", "linux-appimage", "linux-deb", "linux-rpm"]
         }
         #[cfg(all(not(windows), not(target_os = "linux")))]
         {
-            vec!["win32-x64"]
+            vec!["win32-x64", "windows-x86_64"]
         }
     }
 
