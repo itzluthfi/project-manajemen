@@ -1512,7 +1512,7 @@ const DEFAULT_TAB_SHORTCUTS = {
   15: "Alt+Q",  // Quick Notes
   16: "Alt+F",  // Shelf
   17: "Alt+P",  // Prayer
-  18: "Alt+V",  // Vikunja
+  18: "Ctrl+Shift+A",  // AKKarya Project Hub
   3: "Alt+M",   // Now Playing
   4: "Alt+C",   // Calendar
   5: "Alt+N",   // Notifications
@@ -2596,8 +2596,18 @@ export default function Island() {
 
   // Vikunja Live Task Alert State (Banner in Notch Pill)
   const [vikunjaAlert, setVikunjaAlert] = useState(null);
+  const [akkaryaTaskCount, setAkkaryaTaskCount] = useState(0);
   const vikunjaAlertTimeout = useRef(null);
   const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
+
+  useEffect(() => {
+    const onCount = (evt) => {
+      const c = Number(evt?.detail?.count || 0);
+      setAkkaryaTaskCount(c);
+    };
+    window.addEventListener("akkarya-task-count", onCount);
+    return () => window.removeEventListener("akkarya-task-count", onCount);
+  }, []);
 
   const showVikunjaNotchBanner = useCallback((kind, label, task) => {
     if (!task) return;
@@ -2986,12 +2996,17 @@ export default function Island() {
     }
   }, []);
 
-  // Instant Tab Navigation from Global Shortcuts
+  // Instant Tab Navigation from Global Shortcuts (toggle if already open on that tab)
   useEffect(() => {
     if (!window.electronAPI?.shortcuts?.onOpenTabInstant) return;
     const unsub = window.electronAPI.shortcuts.onOpenTabInstant((targetId) => {
       const tabNum = Number(targetId);
-      setMode("large");
+      setMode((prevMode) => {
+        if (prevMode === "large" && currentTabId === tabNum) {
+          return "still";
+        }
+        return "large";
+      });
       setTabState([tabNum, tabNum > currentTabId ? 1 : -1]);
     });
     return () => {
@@ -3552,7 +3567,7 @@ export default function Island() {
           ? 260
           : isPlaying
             ? nowPlayingWidth
-            : 170;
+            : (akkaryaTaskCount > 0 ? 202 : 170);
   const height = isAnyBanner
     ? 46
     : mode === "large"
@@ -6214,11 +6229,51 @@ export default function Island() {
                 {keyLockAlert ? `${keyLockAlert.key === 'CapsLock' ? 'Caps Lock' : 'Num Lock'} ${keyLockAlert.state ? 'ON' : 'OFF'}` : usbAlert ? `${usbAlert.name} ${usbAlert.action}` : alert === true ? (percent !== null ? `${percent}%` : '--') : chargingAlert === true ? (percent !== null ? `${percent}%` : '--') : standbyBorderEnabled ? (percent !== null ? `${percent}%` : '--') : cameraAlert ? "Camera" : microphoneAlert ? "Microphone" : volumeAlert ? `${volumeLevel}%` : bluetoothAlert ? cleanBluetoothDeviceName(bluetooth.devices?.[0]) : (isTimerRunning || timerSeconds > 0) ? (
                   <span>{formatTimerMMSS(timerSeconds)}</span>
                 ) : (typeof weather.temp === "number" && !isNaN(weather.temp)) ? (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                    <WeatherIcon status={weather.status} size={14} color={textColor} />
-                    <span>{weather.temp}º</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                    {akkaryaTaskCount > 0 && (
+                      <span
+                        title={`${akkaryaTaskCount} tugas aktif di AKKarya`}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 2,
+                          fontSize: 10,
+                          fontWeight: 700,
+                          padding: '1px 5px',
+                          borderRadius: 999,
+                          background: '#1967d2',
+                          color: '#ffffff',
+                          lineHeight: 1.2,
+                        }}
+                      >
+                        📌 {akkaryaTaskCount}
+                      </span>
+                    )}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                      <WeatherIcon status={weather.status} size={14} color={textColor} />
+                      <span>{weather.temp}º</span>
+                    </div>
                   </div>
-                ) : (percent !== null ? `${percent}%` : '--')}
+                ) : (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                    {akkaryaTaskCount > 0 && (
+                      <span
+                        style={{
+                          fontSize: 10,
+                          fontWeight: 700,
+                          padding: '1px 5px',
+                          borderRadius: 999,
+                          background: '#1967d2',
+                          color: '#ffffff',
+                          lineHeight: 1.2,
+                        }}
+                      >
+                        📌 {akkaryaTaskCount}
+                      </span>
+                    )}
+                    <span>{percent !== null ? `${percent}%` : '--'}</span>
+                  </div>
+                )}
               </h1>
             </motion.div>
           )

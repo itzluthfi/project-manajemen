@@ -55,6 +55,7 @@ pub static DEFAULT_TAB_SHORTCUTS: Lazy<HashMap<String, String>> = Lazy::new(|| {
         ("10", "Alt+R"),
         ("16", "Alt+F"),
         ("17", "Alt+P"),
+        ("18", "Ctrl+Shift+A"),
         ("9", "Alt+S"),
     ];
     pairs

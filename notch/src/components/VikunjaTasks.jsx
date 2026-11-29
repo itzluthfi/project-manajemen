@@ -2,7 +2,6 @@ import React, { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import {
   Check,
   RefreshCw,
-  Settings,
   ExternalLink,
   Bell,
   BellOff,
@@ -16,21 +15,16 @@ import {
   Calendar,
   Tag,
   ChevronDown,
-  Layers,
-  Sparkles,
+  ChevronLeft,
   Filter,
+  MessageSquare,
+  Send,
+  LogOut,
 } from "lucide-react";
 
 export const DEFAULT_URL = "https://project-manajement.sir-l.web.id";
 const POLL_INTERVAL_MS = 15000;
 const SSE_RETRY_MS = 45000;
-
-export const PRESET_PROFILES = [
-  { id: "luthfi", name: "Luthfi", username: "luthfi", pass: "Luthfi#2026!", role: "Lead IT Developer", avatar: "L", color: "#2563eb", userId: 5 },
-  { id: "rossy", name: "Rossy Wardhana", username: "rossy", pass: "Rossy#2026!", role: "Owner & Creative", avatar: "R", color: "#ec4899", userId: 6 },
-  { id: "admin", name: "Admin AKKarya", username: "admin", pass: "AKKarya@Admin2026!", role: "Super Administrator", avatar: "A", color: "#f59e0b", userId: 1 },
-  { id: "muse", name: "Agent Muse", username: "muse", pass: "MuseAgent#2026!", role: "Autonomous AI Agent", avatar: "🤖", color: "#8b5cf6", userId: 7 },
-];
 
 export function playTaskChime() {
   try {
@@ -204,9 +198,8 @@ export default function VikunjaTasks({
   textColor = "#0f172a",
   isLight = true,
 }) {
-  const [url, setUrl] = useState(() => localStorage.getItem("vikunja_url") || DEFAULT_URL);
-  const [activeProfileId, setActiveProfileId] = useState(() => localStorage.getItem("akkarya_active_profile") || "luthfi");
-  const [customUser, setCustomUser] = useState(() => {
+  const [url] = useState(() => localStorage.getItem("vikunja_url") || DEFAULT_URL);
+  const [currentUser, setCurrentUser] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem("akkarya_custom_user") || "null");
     } catch {
@@ -218,19 +211,25 @@ export default function VikunjaTasks({
   const [loginUsername, setLoginUsername] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [loginError, setLoginError] = useState("");
-  
+
   const [projects, setProjects] = useState([]);
   const [teams, setTeams] = useState([]);
+  const [allLabels, setAllLabels] = useState([]);
   const [tasks, setTasks] = useState([]);
-  
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [selectedFilter, setSelectedFilter] = useState("all"); // "all", project id, or "teams"
   const [filterOnlyMine, setFilterOnlyMine] = useState(false);
   const [filterMemberUsername, setFilterMemberUsername] = useState(null);
 
+  // Task Detail & Edit View State
+  const [selectedTask, setSelectedTask] = useState(null);
+  const [taskComments, setTaskComments] = useState([]);
+  const [newComment, setNewComment] = useState("");
+  const [detailSaving, setDetailSaving] = useState(false);
+
   const [showProfileMenu, setShowProfileMenu] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
   const [connectionMode, setConnectionMode] = useState("connecting");
   const [liveToast, setLiveToast] = useState(null);
   const [soundEnabled, setSoundEnabled] = useState(() => localStorage.getItem("vikunja_sound_enabled") !== "false");
@@ -239,7 +238,7 @@ export default function VikunjaTasks({
   // Inline Quick Add State
   const [isAddingTask, setIsAddingTask] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState("");
-  const [newTaskProjectId, setNewTaskProjectId] = useState(7); // Default to Tim IT
+  const [newTaskProjectId, setNewTaskProjectId] = useState(7);
 
   const taskSnapshotRef = useRef(null);
   const toastTimerRef = useRef(null);
@@ -248,24 +247,16 @@ export default function VikunjaTasks({
   soundEnabledRef.current = soundEnabled;
   browserNotifRef.current = browserNotifEnabled;
 
-  const currentProfile = useMemo(() => {
-    if (customUser) {
-      return {
-        id: "custom",
-        name: customUser.name || customUser.username,
-        username: customUser.username,
-        role: customUser.is_admin ? "Administrator" : "Member",
-        avatar: (customUser.name || customUser.username || "U")[0].toUpperCase(),
-        color: accentColor,
-      };
-    }
-    return PRESET_PROFILES.find((p) => p.id === activeProfileId) || PRESET_PROFILES[0];
-  }, [activeProfileId, customUser, accentColor]);
+  const userDisplay = useMemo(() => {
+    const name = currentUser?.name || currentUser?.username || "User";
+    const username = currentUser?.username || "";
+    const avatar = (name[0] || "U").toUpperCase();
+    return { name, username, avatar, isAdmin: Boolean(currentUser?.is_admin) };
+  }, [currentUser]);
 
   // Color & Style tokens
   const surfaceBg = isLight ? "rgba(15, 23, 42, 0.04)" : "rgba(255, 255, 255, 0.06)";
-  const surfaceHoverBg = isLight ? "rgba(15, 23, 42, 0.08)" : "rgba(255, 255, 255, 0.12)";
-  const cardBg = isLight ? "#ffffff" : "rgba(30, 41, 59, 0.7)";
+  const cardBg = isLight ? "#ffffff" : "rgba(30, 41, 59, 0.72)";
   const inputBg = isLight ? "#f8fafc" : "rgba(255, 255, 255, 0.08)";
   const borderCol = isLight ? "rgba(15, 23, 42, 0.12)" : "rgba(255, 255, 255, 0.14)";
   const mutedText = isLight ? "rgba(15, 23, 42, 0.6)" : "rgba(255, 255, 255, 0.6)";
@@ -278,9 +269,7 @@ export default function VikunjaTasks({
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => setLiveToast(null), 5000);
 
-    if (soundEnabledRef.current) {
-      playTaskChime();
-    }
+    if (soundEnabledRef.current) playTaskChime();
     if (browserNotifRef.current) {
       showBrowserTaskNotification(`AKKarya: ${label}`, task.title || "Ada pembaruan tugas");
     }
@@ -292,101 +281,17 @@ export default function VikunjaTasks({
     );
   }, []);
 
-  // Login helper for quick profile switching
-  const loginProfile = useCallback(async (profile) => {
-    try {
-      setLoading(true);
-      setError(null);
-      setLoginError("");
-      const base = url.replace(/\/+$/, "");
-      const res = await fetch(`${base}/api/v1/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: profile.username, password: profile.pass }),
-      });
-      if (!res.ok) throw new Error("Gagal login dengan profile " + profile.name);
-      const data = await res.json();
-      if (data.token) {
-        setToken(data.token);
-        setCustomUser(null);
-        localStorage.removeItem("akkarya_custom_user");
-        localStorage.setItem("vikunja_token", data.token);
-        localStorage.setItem("akkarya_active_profile", profile.id);
-        setActiveProfileId(profile.id);
-        setShowLoginForm(false);
-        setShowProfileMenu(false);
-        return data.token;
-      }
-    } catch (err) {
-      setError(err.message || "Gagal autentikasi profile");
-    } finally {
-      setLoading(false);
-    }
-    return null;
-  }, [url]);
+  // Broadcast active task count to Island standby badge
+  useEffect(() => {
+    const activeCount = tasks.filter((t) => !t.done).length;
+    window.dispatchEvent(
+      new CustomEvent("akkarya-task-count", {
+        detail: { count: token ? activeCount : 0 },
+      })
+    );
+  }, [tasks, token]);
 
-  // Manual username/password login for any user
-  const handleManualLogin = async (e) => {
-    e?.preventDefault();
-    const u = loginUsername.trim();
-    const p = loginPassword;
-    if (!u || !p) {
-      setLoginError("Username dan password wajib diisi");
-      return;
-    }
-    try {
-      setLoading(true);
-      setLoginError("");
-      const base = url.replace(/\/+$/, "");
-      const res = await fetch(`${base}/api/v1/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: u, password: p }),
-      });
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.message || "Username atau password salah");
-      }
-      const data = await res.json();
-      if (data.token) {
-        // Fetch user info
-        let userInfo = { username: u, name: u };
-        try {
-          const uRes = await fetch(`${base}/api/v1/user`, {
-            headers: { Authorization: `Bearer ${data.token}` },
-          });
-          if (uRes.ok) {
-            userInfo = await uRes.json();
-          }
-        } catch {}
-
-        setToken(data.token);
-        setCustomUser(userInfo);
-        localStorage.setItem("vikunja_token", data.token);
-        localStorage.setItem("akkarya_custom_user", JSON.stringify(userInfo));
-        setShowLoginForm(false);
-        setLoginPassword("");
-        await fetchAllData({ overrideToken: data.token });
-      }
-    } catch (err) {
-      setLoginError(err.message || "Gagal masuk ke AKKarya");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleLogout = () => {
-    setToken("");
-    setCustomUser(null);
-    setTasks([]);
-    setProjects([]);
-    localStorage.removeItem("vikunja_token");
-    localStorage.removeItem("akkarya_custom_user");
-    setShowProfileMenu(false);
-    setShowLoginForm(true);
-  };
-
-  // Master fetch: loads projects, teams, and tasks across all projects
+  // Master fetch: loads user, projects, teams, labels, and tasks across all projects
   const fetchAllData = useCallback(async ({ silent = false, overrideToken = null } = {}) => {
     const activeTok = overrideToken || token;
     if (!activeTok) {
@@ -400,11 +305,24 @@ export default function VikunjaTasks({
     const headers = { Authorization: `Bearer ${activeTok}` };
 
     try {
-      // 1. Fetch Projects & Teams in parallel
-      const [projRes, teamRes] = await Promise.all([
+      const [userRes, projRes, teamRes, labelRes] = await Promise.all([
+        fetch(`${base}/api/v1/user`, { headers }),
         fetch(`${base}/api/v1/projects`, { headers }),
         fetch(`${base}/api/v1/teams`, { headers }),
+        fetch(`${base}/api/v1/labels`, { headers }),
       ]);
+
+      if (userRes.status === 401 || projRes.status === 401) {
+        // Token expired / invalid
+        handleLogout();
+        return;
+      }
+
+      if (userRes.ok) {
+        const uData = await userRes.json();
+        setCurrentUser(uData);
+        localStorage.setItem("akkarya_custom_user", JSON.stringify(uData));
+      }
 
       let fetchedProjects = [];
       if (projRes.ok) {
@@ -421,7 +339,13 @@ export default function VikunjaTasks({
         }
       }
 
-      // 2. Fetch tasks for each project
+      if (labelRes.ok) {
+        const fetchedLabels = await labelRes.json();
+        if (Array.isArray(fetchedLabels)) {
+          setAllLabels(fetchedLabels);
+        }
+      }
+
       const taskPromises = fetchedProjects.map(async (p) => {
         try {
           const tRes = await fetch(`${base}/api/v1/projects/${p.id}/tasks`, { headers });
@@ -455,26 +379,80 @@ export default function VikunjaTasks({
       }
 
       setTasks(allTasks);
+
+      // Keep selectedTask synced if open
+      setSelectedTask((prev) => {
+        if (!prev) return null;
+        return allTasks.find((t) => t.id === prev.id) || prev;
+      });
     } catch (err) {
       setError(err.message || "Gagal memuat data AKKarya");
     } finally {
       if (!silent) setLoading(false);
     }
-  }, [url, token, currentProfile, loginProfile, emitTaskNotification]);
+  }, [url, token, emitTaskNotification]);
 
-  // Initial data fetch if already authenticated
+  // Manual username/password login
+  const handleManualLogin = async (e) => {
+    e?.preventDefault();
+    const u = loginUsername.trim();
+    const p = loginPassword;
+    if (!u || !p) {
+      setLoginError("Username dan password wajib diisi");
+      return;
+    }
+    try {
+      setLoading(true);
+      setLoginError("");
+      const base = url.replace(/\/+$/, "");
+      const res = await fetch(`${base}/api/v1/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: u, password: p }),
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.message || "Username atau password salah");
+      }
+      const data = await res.json();
+      if (data.token) {
+        setToken(data.token);
+        localStorage.setItem("vikunja_token", data.token);
+        setShowLoginForm(false);
+        setLoginPassword("");
+        await fetchAllData({ overrideToken: data.token });
+      }
+    } catch (err) {
+      setLoginError(err.message || "Gagal masuk ke AKKarya");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleLogout = () => {
+    setToken("");
+    setCurrentUser(null);
+    setTasks([]);
+    setProjects([]);
+    setSelectedTask(null);
+    localStorage.removeItem("vikunja_token");
+    localStorage.removeItem("akkarya_custom_user");
+    setShowProfileMenu(false);
+    setShowLoginForm(true);
+  };
+
+  // Initial data fetch if authenticated
   useEffect(() => {
     if (token) {
       fetchAllData();
     } else {
       setShowLoginForm(true);
     }
-  }, []); // Run on mount
+  }, []);
 
   // SSE subscription & Realtime Sync
   useEffect(() => {
     if (!token) return;
-
     const cleanup = subscribeVikunjaRealtime({
       baseUrl: url,
       onStatusChange: setConnectionMode,
@@ -484,45 +462,145 @@ export default function VikunjaTasks({
         }
         fetchAllData({ silent: true });
       },
-      onFallbackTick: () => {
-        fetchAllData({ silent: true });
-      },
+      onFallbackTick: () => fetchAllData({ silent: true }),
     });
-
     return () => {
       cleanup();
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
   }, [url, token, fetchAllData, emitTaskNotification]);
 
+  // Open Task Detail & load comments
+  const openTaskDetail = async (task) => {
+    setSelectedTask(task);
+    setTaskComments([]);
+    setNewComment("");
+    try {
+      const base = url.replace(/\/+$/, "");
+      const res = await fetch(`${base}/api/v1/tasks/${task.id}/comments`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data)) setTaskComments(data);
+      }
+    } catch {}
+  };
+
   // Toggle Task Completion (Done / Undone)
-  const toggleDone = async (task) => {
+  const toggleDone = async (task, e) => {
+    e?.stopPropagation();
     try {
       const nextDone = !task.done;
-      // Optimistic update
-      setTasks((prev) =>
-        prev.map((t) => (t.id === task.id ? { ...t, done: nextDone } : t))
-      );
-
+      setTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, done: nextDone } : t)));
+      if (selectedTask?.id === task.id) {
+        setSelectedTask((prev) => ({ ...prev, done: nextDone }));
+      }
       const base = url.replace(/\/+$/, "");
-      const res = await fetch(`${base}/api/v1/tasks/${task.id}`, {
+      await fetch(`${base}/api/v1/tasks/${task.id}`, {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify({ done: nextDone }),
       });
-
-      if (!res.ok) {
-        // revert on failure
-        setTasks((prev) =>
-          prev.map((t) => (t.id === task.id ? { ...t, done: !nextDone } : t))
-        );
-      }
     } catch {
-      // revert on error
       fetchAllData({ silent: true });
+    }
+  };
+
+  // Toggle Assignee on Task Detail
+  const toggleAssignee = async (memberId) => {
+    if (!selectedTask || detailSaving) return;
+    setDetailSaving(true);
+    const base = url.replace(/\/+$/, "");
+    const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+    const isAssigned = selectedTask.assignees?.some((a) => a.id === memberId);
+
+    try {
+      if (isAssigned) {
+        await fetch(`${base}/api/v1/tasks/${selectedTask.id}/assignees/${memberId}`, {
+          method: "DELETE",
+          headers,
+        });
+      } else {
+        await fetch(`${base}/api/v1/tasks/${selectedTask.id}/assignees`, {
+          method: "PUT",
+          headers,
+          body: JSON.stringify({ user_id: memberId }),
+        });
+      }
+      await fetchAllData({ silent: true });
+    } finally {
+      setDetailSaving(false);
+    }
+  };
+
+  // Toggle Label on Task Detail
+  const toggleLabel = async (labelId) => {
+    if (!selectedTask || detailSaving) return;
+    setDetailSaving(true);
+    const base = url.replace(/\/+$/, "");
+    const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+    const hasLabel = selectedTask.labels?.some((l) => l.id === labelId);
+
+    try {
+      if (hasLabel) {
+        await fetch(`${base}/api/v1/tasks/${selectedTask.id}/labels/${labelId}`, {
+          method: "DELETE",
+          headers,
+        });
+      } else {
+        await fetch(`${base}/api/v1/tasks/${selectedTask.id}/labels`, {
+          method: "PUT",
+          headers,
+          body: JSON.stringify({ label_id: labelId }),
+        });
+      }
+      await fetchAllData({ silent: true });
+    } finally {
+      setDetailSaving(false);
+    }
+  };
+
+  // Update Due Date on Task Detail
+  const updateDueDate = async (dateValue) => {
+    if (!selectedTask || detailSaving) return;
+    setDetailSaving(true);
+    const base = url.replace(/\/+$/, "");
+    const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+    const iso = dateValue ? `${dateValue}T17:00:00Z` : null;
+
+    try {
+      await fetch(`${base}/api/v1/tasks/${selectedTask.id}`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ due_date: iso }),
+      });
+      await fetchAllData({ silent: true });
+    } finally {
+      setDetailSaving(false);
+    }
+  };
+
+  // Post Comment on Task Detail
+  const handleAddComment = async (e) => {
+    e?.preventDefault();
+    const text = newComment.trim();
+    if (!text || !selectedTask || detailSaving) return;
+    setDetailSaving(true);
+    const base = url.replace(/\/+$/, "");
+    try {
+      const res = await fetch(`${base}/api/v1/tasks/${selectedTask.id}/comments`, {
+        method: "PUT",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ comment: text }),
+      });
+      if (res.ok) {
+        const created = await res.json();
+        setTaskComments((prev) => [...prev, created]);
+        setNewComment("");
+      }
+    } finally {
+      setDetailSaving(false);
     }
   };
 
@@ -531,24 +609,18 @@ export default function VikunjaTasks({
     e?.preventDefault();
     const title = newTaskTitle.trim();
     if (!title || !token) return;
-
     try {
       setLoading(true);
       const base = url.replace(/\/+$/, "");
       const targetProjId = newTaskProjectId || (projects[0]?.id ?? 7);
-
       const res = await fetch(`${base}/api/v1/projects/${targetProjId}/tasks`, {
         method: "PUT",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify({
           title,
-          description: `Dibuat via AKKarya Notch oleh ${currentProfile.name}`,
+          description: `Dibuat via AKKarya Notch oleh ${userDisplay.name}`,
         }),
       });
-
       if (res.ok) {
         setNewTaskTitle("");
         setIsAddingTask(false);
@@ -562,15 +634,6 @@ export default function VikunjaTasks({
     }
   };
 
-  // Profile switch handler
-  const handleSwitchProfile = async (profile) => {
-    const tok = await loginProfile(profile);
-    if (tok) {
-      await fetchAllData({ overrideToken: tok });
-    }
-  };
-
-  // Launch Full Web Dashboard
   const openWebDashboard = () => {
     if (window.electronAPI?.openExternal) {
       window.electronAPI.openExternal(url);
@@ -598,35 +661,27 @@ export default function VikunjaTasks({
     localStorage.setItem("vikunja_browser_notif", next ? "true" : "false");
   };
 
-  // Filter tasks based on selected tab and filters
   const filteredTasks = useMemo(() => {
     return tasks.filter((t) => {
-      // Filter by project
       if (selectedFilter !== "all" && selectedFilter !== "teams") {
         if (t.project_id !== Number(selectedFilter)) return false;
       }
-
-      // Filter by "Ditugaskan ke Saya"
       if (filterOnlyMine) {
         const isMine = t.assignees?.some(
-          (a) => a.username?.toLowerCase() === currentProfile.username.toLowerCase()
+          (a) => a.username?.toLowerCase() === userDisplay.username.toLowerCase()
         );
         if (!isMine) return false;
       }
-
-      // Filter by specific team member click
       if (filterMemberUsername) {
         const hasMember = t.assignees?.some(
           (a) => a.username?.toLowerCase() === filterMemberUsername.toLowerCase()
         );
         if (!hasMember) return false;
       }
-
       return true;
     });
-  }, [tasks, selectedFilter, filterOnlyMine, filterMemberUsername, currentProfile]);
+  }, [tasks, selectedFilter, filterOnlyMine, filterMemberUsername, userDisplay]);
 
-  // Project icon and badge helper
   const getProjectMeta = (id, title) => {
     const lower = (title || "").toLowerCase();
     if (lower.includes("it")) return { icon: "💻", name: "Tim IT", color: "#2563eb", bg: "rgba(37, 99, 235, 0.12)" };
@@ -635,7 +690,6 @@ export default function VikunjaTasks({
     return { icon: "📁", name: title || "Project", color: "#64748b", bg: "rgba(100, 116, 139, 0.12)" };
   };
 
-  // Label badge styling helper
   const getLabelStyle = (lblTitle) => {
     const lower = (lblTitle || "").toLowerCase();
     if (lower.includes("urgent")) return { bg: "rgba(239, 68, 68, 0.14)", color: "#ef4444", icon: "🚨" };
@@ -646,7 +700,6 @@ export default function VikunjaTasks({
     return { bg: "rgba(100, 116, 139, 0.14)", color: "#64748b", icon: "🏷" };
   };
 
-  // Due date formatter
   const formatDueDate = (due) => {
     if (!due || due.startsWith("0001")) return null;
     try {
@@ -656,6 +709,11 @@ export default function VikunjaTasks({
     } catch {
       return null;
     }
+  };
+
+  const toDateInputValue = (due) => {
+    if (!due || due.startsWith("0001")) return "";
+    return due.slice(0, 10);
   };
 
   return (
@@ -677,169 +735,117 @@ export default function VikunjaTasks({
       {/* Top Header Bar */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 5,
-              fontWeight: 700,
-              fontSize: 13,
-              letterSpacing: "-0.01em",
-            }}
-          >
+          <div style={{ display: "flex", alignItems: "center", gap: 5, fontWeight: 700, fontSize: 13, letterSpacing: "-0.01em" }}>
             <span style={{ color: accentColor }}>AKKarya</span>
             <span style={{ opacity: 0.85, fontWeight: 500 }}>Project Hub</span>
           </div>
 
-          {/* SSE Live Status Indicator */}
-          <span
-            title={connectionMode === "live" ? "Real-time SSE aktif langsung dari server" : "Smart polling setiap 15 detik"}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 3,
-              fontSize: 9.5,
-              fontWeight: 600,
-              padding: "1.5px 6px",
-              borderRadius: 999,
-              background: connectionMode === "live" ? "rgba(34, 197, 94, 0.16)" : "rgba(245, 158, 11, 0.16)",
-              color: connectionMode === "live" ? "#16a34a" : "#d97706",
-            }}
-          >
-            {connectionMode === "live" ? <Wifi size={10} /> : <WifiOff size={10} />}
-            {connectionMode === "live" ? "Live" : "15s"}
-          </span>
-
-          {/* Active Profile Switcher Pill */}
-          <div style={{ position: "relative" }}>
-            <button
-              onClick={() => setShowProfileMenu((prev) => !prev)}
-              title="Ganti akun / profile tim"
+          {token && (
+            <span
+              title={connectionMode === "live" ? "Real-time SSE aktif" : "Smart polling setiap 15 detik"}
               style={{
                 display: "inline-flex",
                 alignItems: "center",
-                gap: 5,
-                padding: "2px 7px",
-                borderRadius: 999,
-                border: `1px solid ${borderCol}`,
-                background: surfaceBg,
-                color: textColor,
-                fontSize: 11,
+                gap: 3,
+                fontSize: 9.5,
                 fontWeight: 600,
-                cursor: "pointer",
+                padding: "1.5px 6px",
+                borderRadius: 999,
+                background: connectionMode === "live" ? "rgba(34, 197, 94, 0.16)" : "rgba(245, 158, 11, 0.16)",
+                color: connectionMode === "live" ? "#16a34a" : "#d97706",
               }}
             >
-              <span
+              {connectionMode === "live" ? <Wifi size={10} /> : <WifiOff size={10} />}
+              {connectionMode === "live" ? "Live" : "15s"}
+            </span>
+          )}
+
+          {/* Logged-in User Pill */}
+          {token && (
+            <div style={{ position: "relative" }}>
+              <button
+                onClick={() => setShowProfileMenu((prev) => !prev)}
                 style={{
-                  width: 15,
-                  height: 15,
-                  borderRadius: "50%",
-                  background: currentProfile.color,
-                  color: "#fff",
                   display: "inline-flex",
                   alignItems: "center",
-                  justifyContent: "center",
-                  fontSize: 9,
-                  fontWeight: 700,
-                }}
-              >
-                {currentProfile.avatar}
-              </span>
-              <span>{currentProfile.name}</span>
-              <ChevronDown size={11} style={{ opacity: 0.6 }} />
-            </button>
-
-            {/* Profile Dropdown Menu */}
-            {showProfileMenu && (
-              <div
-                style={{
-                  position: "absolute",
-                  top: "calc(100% + 4px)",
-                  left: 0,
-                  zIndex: 100,
-                  background: isLight ? "#ffffff" : "#1e293b",
+                  gap: 5,
+                  padding: "2px 7px",
+                  borderRadius: 999,
                   border: `1px solid ${borderCol}`,
-                  borderRadius: 8,
-                  padding: 4,
-                  boxShadow: "0 8px 24px rgba(0,0,0,0.18)",
-                  minWidth: 175,
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 2,
+                  background: surfaceBg,
+                  color: textColor,
+                  fontSize: 11,
+                  fontWeight: 600,
+                  cursor: "pointer",
                 }}
               >
-                <div style={{ padding: "4px 8px", fontSize: 10, fontWeight: 700, opacity: 0.5, textTransform: "uppercase" }}>
-                  Pilih Akun Tim AKKarya
-                </div>
-                {PRESET_PROFILES.map((p) => (
+                <span
+                  style={{
+                    width: 15,
+                    height: 15,
+                    borderRadius: "50%",
+                    background: accentColor,
+                    color: "#fff",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: 9,
+                    fontWeight: 700,
+                  }}
+                >
+                  {userDisplay.avatar}
+                </span>
+                <span>{userDisplay.name}</span>
+                <ChevronDown size={11} style={{ opacity: 0.6 }} />
+              </button>
+
+              {showProfileMenu && (
+                <div
+                  style={{
+                    position: "absolute",
+                    top: "calc(100% + 4px)",
+                    left: 0,
+                    zIndex: 100,
+                    background: isLight ? "#ffffff" : "#1e293b",
+                    border: `1px solid ${borderCol}`,
+                    borderRadius: 8,
+                    padding: 6,
+                    boxShadow: "0 8px 24px rgba(0,0,0,0.18)",
+                    minWidth: 165,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 4,
+                  }}
+                >
+                  <div style={{ padding: "2px 6px", fontSize: 10, opacity: 0.65 }}>
+                    Login sebagai <b>@{userDisplay.username}</b>
+                  </div>
+                  <div style={{ borderTop: `1px solid ${borderCol}` }} />
                   <button
-                    key={p.id}
-                    onClick={() => handleSwitchProfile(p)}
+                    onClick={handleLogout}
                     style={{
                       display: "flex",
                       alignItems: "center",
-                      gap: 8,
+                      gap: 6,
                       padding: "5px 8px",
                       borderRadius: 6,
                       border: "none",
-                      background: p.id === activeProfileId ? surfaceHoverBg : "transparent",
-                      color: textColor,
+                      background: "transparent",
+                      color: errorColor,
                       cursor: "pointer",
-                      textAlign: "left",
-                      fontSize: 11.5,
+                      fontSize: 11,
+                      fontWeight: 600,
                       width: "100%",
+                      textAlign: "left",
                     }}
                   >
-                    <span
-                      style={{
-                        width: 18,
-                        height: 18,
-                        borderRadius: "50%",
-                        background: p.color,
-                        color: "#fff",
-                        display: "inline-flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        fontSize: 10,
-                        fontWeight: 700,
-                        flexShrink: 0,
-                      }}
-                    >
-                      {p.avatar}
-                    </span>
-                    <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1 }}>
-                      <span style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        {p.name}
-                      </span>
-                      <span style={{ fontSize: 9.5, opacity: 0.65 }}>{p.role}</span>
-                    </div>
-                    {!customUser && p.id === activeProfileId && <Check size={12} color={accentColor} />}
+                    <LogOut size={12} />
+                    <span>Keluar / Ganti Akun</span>
                   </button>
-                ))}
-                <div style={{ borderTop: `1px solid ${borderCol}`, margin: "3px 0" }} />
-                <button
-                  onClick={handleLogout}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 6,
-                    padding: "5px 8px",
-                    borderRadius: 6,
-                    border: "none",
-                    background: "transparent",
-                    color: errorColor,
-                    cursor: "pointer",
-                    fontSize: 11,
-                    fontWeight: 600,
-                    width: "100%",
-                    textAlign: "left",
-                  }}
-                >
-                  <span>🔑 Login Akun Lain / Keluar</span>
-                </button>
-              </div>
-            )}
-          </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Right Action Icons & Web Launcher */}
@@ -860,15 +866,16 @@ export default function VikunjaTasks({
             {browserNotifEnabled ? <Bell size={13} /> : <BellOff size={13} />}
           </button>
 
-          <button
-            onClick={() => fetchAllData()}
-            title="Muat ulang data"
-            style={{ background: "transparent", border: "none", color: textColor, cursor: "pointer", opacity: 0.8, padding: 3, display: "flex" }}
-          >
-            <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
-          </button>
+          {token && (
+            <button
+              onClick={() => fetchAllData()}
+              title="Muat ulang data"
+              style={{ background: "transparent", border: "none", color: textColor, cursor: "pointer", opacity: 0.8, padding: 3, display: "flex" }}
+            >
+              <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
+            </button>
+          )}
 
-          {/* Full Web App Launcher Button */}
           <button
             onClick={openWebDashboard}
             title="Buka Kanban & Dashboard Penuh di Web Browser"
@@ -892,7 +899,7 @@ export default function VikunjaTasks({
         </div>
       </div>
 
-      {/* Realtime Alert Toast inside Notch */}
+      {/* Realtime Alert Toast */}
       {liveToast && (
         <div
           style={{
@@ -922,7 +929,7 @@ export default function VikunjaTasks({
       )}
 
       {(!token || showLoginForm) ? (
-        /* Clean Login Screen inside Notch */
+        /* Clean Standard Login Screen (No Hardcoded Passwords) */
         <div
           style={{
             flex: 1,
@@ -938,15 +945,18 @@ export default function VikunjaTasks({
             style={{
               display: "flex",
               flexDirection: "column",
-              gap: 6,
+              gap: 8,
               background: cardBg,
               border: `1px solid ${borderCol}`,
               borderRadius: 10,
-              padding: "10px 12px",
+              padding: "12px 14px",
             }}
           >
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-              <span style={{ fontWeight: 700, fontSize: 12 }}>Masuk ke Akun AKKarya</span>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 12.5 }}>Masuk ke AKKarya Project</div>
+                <div style={{ fontSize: 10, color: mutedText }}>Gunakan akun terdaftar Anda dari aplikasi web</div>
+              </div>
               <button
                 type="button"
                 onClick={() => {
@@ -963,7 +973,7 @@ export default function VikunjaTasks({
                   textDecoration: "underline",
                 }}
               >
-                Daftar akun baru di Web ↗
+                Daftar Akun Baru ↗
               </button>
             </div>
 
@@ -978,11 +988,11 @@ export default function VikunjaTasks({
                 type="text"
                 value={loginUsername}
                 onChange={(e) => setLoginUsername(e.target.value)}
-                placeholder="Username / Email..."
+                placeholder="Username atau Email..."
                 style={{
                   flex: 1,
                   minWidth: 0,
-                  padding: "5px 8px",
+                  padding: "6px 9px",
                   borderRadius: 6,
                   border: `1px solid ${borderCol}`,
                   background: inputBg,
@@ -999,7 +1009,7 @@ export default function VikunjaTasks({
                 style={{
                   flex: 1,
                   minWidth: 0,
-                  padding: "5px 8px",
+                  padding: "6px 9px",
                   borderRadius: 6,
                   border: `1px solid ${borderCol}`,
                   background: inputBg,
@@ -1012,7 +1022,7 @@ export default function VikunjaTasks({
                 type="submit"
                 disabled={loading}
                 style={{
-                  padding: "5px 14px",
+                  padding: "6px 16px",
                   borderRadius: 6,
                   border: "none",
                   background: accentColor,
@@ -1027,547 +1037,689 @@ export default function VikunjaTasks({
               </button>
             </div>
           </form>
+        </div>
+      ) : selectedTask ? (
+        /* ================= TASK DETAIL & EDIT VIEW ================= */
+        <div
+          style={{
+            flex: 1,
+            minHeight: 0,
+            display: "flex",
+            flexDirection: "column",
+            gap: 6,
+            background: cardBg,
+            border: `1px solid ${borderCol}`,
+            borderRadius: 9,
+            padding: "8px 10px",
+            overflowY: "auto",
+          }}
+        >
+          {/* Detail Header */}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+            <button
+              onClick={() => setSelectedTask(null)}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 3,
+                padding: "2px 7px",
+                borderRadius: 6,
+                border: `1px solid ${borderCol}`,
+                background: surfaceBg,
+                color: textColor,
+                fontSize: 10.5,
+                fontWeight: 600,
+                cursor: "pointer",
+              }}
+            >
+              <ChevronLeft size={12} />
+              <span>Kembali</span>
+            </button>
 
-          {/* Quick 1-Click Login for Core Team */}
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, flexWrap: "wrap" }}>
-            <span style={{ fontSize: 10, color: mutedText, fontWeight: 600 }}>
-              Quick Login Tim:
-            </span>
-            <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
-              {PRESET_PROFILES.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => handleSwitchProfile(p)}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 4,
-                    padding: "3px 8px",
-                    borderRadius: 999,
-                    border: `1px solid ${borderCol}`,
-                    background: surfaceBg,
-                    color: textColor,
-                    fontSize: 10.5,
-                    fontWeight: 600,
-                    cursor: "pointer",
-                  }}
-                >
-                  <span
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flex: 1, minWidth: 0 }}>
+              <button
+                onClick={(e) => toggleDone(selectedTask, e)}
+                style={{
+                  width: 17,
+                  height: 17,
+                  borderRadius: 4,
+                  border: `1.5px solid ${selectedTask.done ? "#16a34a" : accentColor}`,
+                  background: selectedTask.done ? "#16a34a" : "transparent",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  cursor: "pointer",
+                  flexShrink: 0,
+                  padding: 0,
+                }}
+              >
+                {selectedTask.done && <Check size={11} color="#ffffff" strokeWidth={3} />}
+              </button>
+              <span
+                style={{
+                  fontWeight: 700,
+                  fontSize: 12.5,
+                  textDecoration: selectedTask.done ? "line-through" : "none",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {selectedTask.title}
+              </span>
+            </div>
+
+            {detailSaving && (
+              <span style={{ fontSize: 9.5, color: accentColor, fontWeight: 600 }}>Menyimpan...</span>
+            )}
+          </div>
+
+          {/* PIC / Assignees & Deadline Row */}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", paddingTop: 2 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap", flex: 1 }}>
+              <span style={{ fontSize: 10, fontWeight: 700, color: mutedText }}>PIC:</span>
+              {(teams[0]?.members || []).map((m) => {
+                const isAssigned = selectedTask.assignees?.some((a) => a.id === m.id);
+                return (
+                  <button
+                    key={m.id}
+                    onClick={() => toggleAssignee(m.id)}
                     style={{
-                      width: 14,
-                      height: 14,
-                      borderRadius: "50%",
-                      background: p.color,
-                      color: "#fff",
                       display: "inline-flex",
                       alignItems: "center",
-                      justifyContent: "center",
-                      fontSize: 8.5,
-                      fontWeight: 700,
+                      gap: 3,
+                      padding: "2px 7px",
+                      borderRadius: 999,
+                      border: `1px solid ${isAssigned ? accentColor : borderCol}`,
+                      background: isAssigned ? "rgba(25, 103, 210, 0.14)" : surfaceBg,
+                      color: isAssigned ? accentColor : textColor,
+                      fontSize: 10,
+                      fontWeight: isAssigned ? 700 : 500,
+                      cursor: "pointer",
                     }}
                   >
-                    {p.avatar}
-                  </span>
-                  <span>{p.name}</span>
-                </button>
-              ))}
+                    <User size={9.5} />
+                    <span>{m.name || m.username}</span>
+                  </button>
+                );
+              })}
             </div>
+
+            <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+              <span style={{ fontSize: 10, fontWeight: 700, color: mutedText }}>Deadline:</span>
+              <input
+                type="date"
+                value={toDateInputValue(selectedTask.due_date)}
+                onChange={(e) => updateDueDate(e.target.value)}
+                style={{
+                  padding: "2px 6px",
+                  borderRadius: 5,
+                  border: `1px solid ${borderCol}`,
+                  background: inputBg,
+                  color: textColor,
+                  fontSize: 10.5,
+                  outline: "none",
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Labels Row */}
+          {allLabels.length > 0 && (
+            <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
+              <span style={{ fontSize: 10, fontWeight: 700, color: mutedText }}>Label:</span>
+              {allLabels.map((lbl) => {
+                const hasLbl = selectedTask.labels?.some((l) => l.id === lbl.id);
+                const s = getLabelStyle(lbl.title);
+                return (
+                  <button
+                    key={lbl.id}
+                    onClick={() => toggleLabel(lbl.id)}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 3,
+                      padding: "2px 7px",
+                      borderRadius: 5,
+                      border: `1px solid ${hasLbl ? s.color : borderCol}`,
+                      background: hasLbl ? s.bg : surfaceBg,
+                      color: hasLbl ? s.color : mutedText,
+                      fontSize: 10,
+                      fontWeight: hasLbl ? 700 : 500,
+                      cursor: "pointer",
+                    }}
+                  >
+                    <span>{s.icon}</span>
+                    <span>{lbl.title}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Comments Section */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 4, flex: 1, minHeight: 0, borderTop: `1px solid ${borderCol}`, paddingTop: 5 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 10, fontWeight: 700, color: mutedText }}>
+              <MessageSquare size={10} />
+              <span>Komentar ({taskComments.length})</span>
+            </div>
+
+            <div style={{ flex: 1, minHeight: 36, maxHeight: 75, overflowY: "auto", display: "flex", flexDirection: "column", gap: 3 }}>
+              {taskComments.length === 0 ? (
+                <span style={{ fontSize: 10, color: mutedText, fontStyle: "italic" }}>Belum ada komentar.</span>
+              ) : (
+                taskComments.map((c) => (
+                  <div key={c.id} style={{ fontSize: 10.5, padding: "3px 6px", borderRadius: 5, background: surfaceBg }}>
+                    <b style={{ color: accentColor }}>{c.author?.name || c.author?.username || "Tim"}:</b>{" "}
+                    <span>{c.comment}</span>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <form onSubmit={handleAddComment} style={{ display: "flex", gap: 5 }}>
+              <input
+                type="text"
+                value={newComment}
+                onChange={(e) => setNewComment(e.target.value)}
+                placeholder="Tulis komentar tugas..."
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  padding: "4px 8px",
+                  borderRadius: 6,
+                  border: `1px solid ${borderCol}`,
+                  background: inputBg,
+                  color: textColor,
+                  fontSize: 11,
+                  outline: "none",
+                }}
+              />
+              <button
+                type="submit"
+                disabled={!newComment.trim() || detailSaving}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                  padding: "4px 10px",
+                  borderRadius: 6,
+                  border: "none",
+                  background: accentColor,
+                  color: "#ffffff",
+                  fontSize: 10.5,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                <Send size={10} />
+                <span>Kirim</span>
+              </button>
+            </form>
           </div>
         </div>
       ) : (
         <>
-      {/* Project & View Filter Tabs Bar */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, overflowX: "auto" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
-          {/* Semua Filter */}
-          <button
-            onClick={() => { setSelectedFilter("all"); setFilterMemberUsername(null); }}
-            style={{
-              padding: "2.5px 8px",
-              borderRadius: 6,
-              border: `1px solid ${selectedFilter === "all" ? accentColor : "transparent"}`,
-              background: selectedFilter === "all" ? (isLight ? "rgba(25, 103, 210, 0.12)" : "rgba(25, 103, 210, 0.25)") : surfaceBg,
-              color: selectedFilter === "all" ? accentColor : textColor,
-              fontWeight: selectedFilter === "all" ? 700 : 500,
-              fontSize: 11,
-              cursor: "pointer",
-            }}
-          >
-            Semua ({tasks.length})
-          </button>
-
-          {/* Project Filters */}
-          {projects.map((p) => {
-            const meta = getProjectMeta(p.id, p.title);
-            const isSel = selectedFilter === p.id;
-            const projTaskCount = tasks.filter((t) => t.project_id === p.id).length;
-            return (
+          {/* Project & View Filter Tabs Bar */}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, overflowX: "auto" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
               <button
-                key={p.id}
-                onClick={() => { setSelectedFilter(p.id); setFilterMemberUsername(null); }}
+                onClick={() => { setSelectedFilter("all"); setFilterMemberUsername(null); }}
+                style={{
+                  padding: "2.5px 8px",
+                  borderRadius: 6,
+                  border: `1px solid ${selectedFilter === "all" ? accentColor : "transparent"}`,
+                  background: selectedFilter === "all" ? (isLight ? "rgba(25, 103, 210, 0.12)" : "rgba(25, 103, 210, 0.25)") : surfaceBg,
+                  color: selectedFilter === "all" ? accentColor : textColor,
+                  fontWeight: selectedFilter === "all" ? 700 : 500,
+                  fontSize: 11,
+                  cursor: "pointer",
+                }}
+              >
+                Semua ({tasks.length})
+              </button>
+
+              {projects.map((p) => {
+                const meta = getProjectMeta(p.id, p.title);
+                const isSel = selectedFilter === p.id;
+                const projTaskCount = tasks.filter((t) => t.project_id === p.id).length;
+                return (
+                  <button
+                    key={p.id}
+                    onClick={() => { setSelectedFilter(p.id); setFilterMemberUsername(null); }}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 4,
+                      padding: "2.5px 7px",
+                      borderRadius: 6,
+                      border: `1px solid ${isSel ? meta.color : "transparent"}`,
+                      background: isSel ? meta.bg : surfaceBg,
+                      color: isSel ? meta.color : textColor,
+                      fontWeight: isSel ? 700 : 500,
+                      fontSize: 11,
+                      cursor: "pointer",
+                    }}
+                  >
+                    <span>{meta.icon}</span>
+                    <span>{meta.name}</span>
+                    <span style={{ opacity: 0.65, fontSize: 10 }}>({projTaskCount})</span>
+                  </button>
+                );
+              })}
+
+              <button
+                onClick={() => setSelectedFilter("teams")}
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
                   gap: 4,
                   padding: "2.5px 7px",
                   borderRadius: 6,
-                  border: `1px solid ${isSel ? meta.color : "transparent"}`,
-                  background: isSel ? meta.bg : surfaceBg,
-                  color: isSel ? meta.color : textColor,
-                  fontWeight: isSel ? 700 : 500,
+                  border: `1px solid ${selectedFilter === "teams" ? accentColor : "transparent"}`,
+                  background: selectedFilter === "teams" ? (isLight ? "rgba(25, 103, 210, 0.12)" : "rgba(25, 103, 210, 0.25)") : surfaceBg,
+                  color: selectedFilter === "teams" ? accentColor : textColor,
+                  fontWeight: selectedFilter === "teams" ? 700 : 500,
                   fontSize: 11,
                   cursor: "pointer",
                 }}
               >
-                <span>{meta.icon}</span>
-                <span>{meta.name}</span>
-                <span style={{ opacity: 0.65, fontSize: 10 }}>({projTaskCount})</span>
+                <Users size={11} />
+                <span>Tim ({teams[0]?.members?.length || 0})</span>
               </button>
-            );
-          })}
+            </div>
 
-          {/* Teams View Filter */}
-          <button
-            onClick={() => setSelectedFilter("teams")}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 4,
-              padding: "2.5px 7px",
-              borderRadius: 6,
-              border: `1px solid ${selectedFilter === "teams" ? accentColor : "transparent"}`,
-              background: selectedFilter === "teams" ? (isLight ? "rgba(25, 103, 210, 0.12)" : "rgba(25, 103, 210, 0.25)") : surfaceBg,
-              color: selectedFilter === "teams" ? accentColor : textColor,
-              fontWeight: selectedFilter === "teams" ? 700 : 500,
-              fontSize: 11,
-              cursor: "pointer",
-            }}
-          >
-            <Users size={11} />
-            <span>Tim ({teams[0]?.members?.length || 4})</span>
-          </button>
-        </div>
-
-        {/* Right Toggle: Ditugaskan ke Saya */}
-        {selectedFilter !== "teams" && (
-          <button
-            onClick={() => setFilterOnlyMine((prev) => !prev)}
-            title="Hanya tampilkan tugas yang di-assign ke akun saat ini"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 4,
-              padding: "2px 7px",
-              borderRadius: 999,
-              border: `1px solid ${filterOnlyMine ? accentColor : borderCol}`,
-              background: filterOnlyMine ? (isLight ? "rgba(25, 103, 210, 0.14)" : "rgba(25, 103, 210, 0.28)") : "transparent",
-              color: filterOnlyMine ? accentColor : mutedText,
-              fontWeight: 600,
-              fontSize: 10,
-              cursor: "pointer",
-              flexShrink: 0,
-            }}
-          >
-            <Filter size={10} />
-            <span>Tugas Saya</span>
-          </button>
-        )}
-      </div>
-
-      {/* Main Content Area */}
-      {selectedFilter === "teams" ? (
-        /* Team Members & Assignment Hub */
-        <div style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", gap: 5 }}>
-          <div style={{ fontSize: 10.5, fontWeight: 600, opacity: 0.6, padding: "2px 2px" }}>
-            ANGGOTA TIM IT & AKSTUDIO — Klik anggota untuk memfilter tugasnya:
-          </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 6 }}>
-            {(teams[0]?.members || [
-              { username: "luthfi", name: "Luthfi", admin: true },
-              { username: "rossy", name: "Rossy Wardhana", admin: false },
-              { username: "muse", name: "Agent Muse", admin: false },
-              { username: "admin", name: "Admin", admin: true },
-            ]).map((m) => {
-              const profileMeta = PRESET_PROFILES.find((p) => p.username === m.username) || {
-                name: m.name || m.username,
-                role: m.admin ? "Administrator" : "Team Member",
-                avatar: (m.name || m.username)[0]?.toUpperCase() || "U",
-                color: "#64748b",
-              };
-              const assignedCount = tasks.filter((t) =>
-                t.assignees?.some((a) => a.username?.toLowerCase() === m.username?.toLowerCase())
-              ).length;
-
-              return (
-                <div
-                  key={m.username}
-                  onClick={() => {
-                    setFilterMemberUsername(m.username);
-                    setSelectedFilter("all");
-                  }}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    padding: "7px 10px",
-                    borderRadius: 8,
-                    background: cardBg,
-                    border: `1px solid ${borderCol}`,
-                    cursor: "pointer",
-                    transition: "all 0.15s ease",
-                  }}
-                >
-                  <span
-                    style={{
-                      width: 26,
-                      height: 26,
-                      borderRadius: "50%",
-                      background: profileMeta.color,
-                      color: "#fff",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      fontSize: 12,
-                      fontWeight: 700,
-                      flexShrink: 0,
-                    }}
-                  >
-                    {profileMeta.avatar}
-                  </span>
-                  <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-                      <span style={{ fontWeight: 600, fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        {m.name || profileMeta.name}
-                      </span>
-                      {m.admin && (
-                        <span style={{ fontSize: 9, padding: "0 4px", borderRadius: 4, background: "rgba(245, 158, 11, 0.2)", color: "#d97706", fontWeight: 700 }}>
-                          Admin
-                        </span>
-                      )}
-                    </div>
-                    <span style={{ fontSize: 10, opacity: 0.65 }}>
-                      {profileMeta.role} • <b>{assignedCount}</b> tugas aktif
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      ) : (
-        /* Tasks List View */
-        <div style={{ display: "flex", flexDirection: "column", gap: 5, flex: 1, minHeight: 0 }}>
-          {/* Quick Inline Add Task Bar */}
-          <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-            {isAddingTask ? (
-              <form onSubmit={handleCreateTask} style={{ display: "flex", gap: 5, flex: 1, minWidth: 0 }}>
-                <input
-                  type="text"
-                  autoFocus
-                  value={newTaskTitle}
-                  onChange={(e) => setNewTaskTitle(e.target.value)}
-                  placeholder="Ketik judul tugas baru lalu tekan Enter..."
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    padding: "4px 8px",
-                    borderRadius: 6,
-                    border: `1px solid ${accentColor}`,
-                    background: inputBg,
-                    color: textColor,
-                    fontSize: 11.5,
-                    outline: "none",
-                  }}
-                />
-                <select
-                  value={newTaskProjectId}
-                  onChange={(e) => setNewTaskProjectId(Number(e.target.value))}
-                  style={{
-                    padding: "4px 6px",
-                    borderRadius: 6,
-                    border: `1px solid ${borderCol}`,
-                    background: inputBg,
-                    color: textColor,
-                    fontSize: 11,
-                    outline: "none",
-                  }}
-                >
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.title}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="submit"
-                  style={{
-                    padding: "4px 10px",
-                    borderRadius: 6,
-                    border: "none",
-                    background: accentColor,
-                    color: "#ffffff",
-                    fontSize: 11,
-                    fontWeight: 600,
-                    cursor: "pointer",
-                  }}
-                >
-                  Simpan
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsAddingTask(false)}
-                  style={{
-                    padding: "4px 8px",
-                    borderRadius: 6,
-                    border: `1px solid ${borderCol}`,
-                    background: "transparent",
-                    color: textColor,
-                    fontSize: 11,
-                    cursor: "pointer",
-                  }}
-                >
-                  Batal
-                </button>
-              </form>
-            ) : (
+            {selectedFilter !== "teams" && (
               <button
-                onClick={() => setIsAddingTask(true)}
+                onClick={() => setFilterOnlyMine((prev) => !prev)}
+                title="Hanya tampilkan tugas yang di-assign ke akun saat ini"
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
-                  gap: 5,
-                  padding: "3.5px 8px",
-                  borderRadius: 6,
-                  border: `1px dashed ${borderCol}`,
-                  background: surfaceBg,
-                  color: mutedText,
-                  fontSize: 11,
+                  gap: 4,
+                  padding: "2px 7px",
+                  borderRadius: 999,
+                  border: `1px solid ${filterOnlyMine ? accentColor : borderCol}`,
+                  background: filterOnlyMine ? (isLight ? "rgba(25, 103, 210, 0.14)" : "rgba(25, 103, 210, 0.28)") : "transparent",
+                  color: filterOnlyMine ? accentColor : mutedText,
+                  fontWeight: 600,
+                  fontSize: 10,
                   cursor: "pointer",
-                  width: "100%",
+                  flexShrink: 0,
                 }}
               >
-                <Plus size={12} color={accentColor} />
-                <span>Tambah tugas baru...</span>
+                <Filter size={10} />
+                <span>Tugas Saya</span>
               </button>
             )}
           </div>
 
-          {/* Active Filter Pill Notice (if filtering by member) */}
-          {filterMemberUsername && (
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                padding: "2px 8px",
-                borderRadius: 5,
-                background: "rgba(37, 99, 235, 0.1)",
-                color: "#2563eb",
-                fontSize: 10.5,
-                fontWeight: 600,
-              }}
-            >
-              <span>Memfilter tugas: @{filterMemberUsername}</span>
-              <button
-                onClick={() => setFilterMemberUsername(null)}
-                style={{ background: "transparent", border: "none", color: "inherit", cursor: "pointer", fontSize: 10 }}
-              >
-                Hapus filter ✕
-              </button>
-            </div>
-          )}
+          {selectedFilter === "teams" ? (
+            <div style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", gap: 5 }}>
+              <div style={{ fontSize: 10.5, fontWeight: 600, opacity: 0.6, padding: "2px 2px" }}>
+                ANGGOTA TIM — Klik anggota untuk memfilter tugasnya:
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 6 }}>
+                {(teams[0]?.members || []).map((m) => {
+                  const assignedCount = tasks.filter((t) =>
+                    t.assignees?.some((a) => a.username?.toLowerCase() === m.username?.toLowerCase())
+                  ).length;
 
-          {/* Scrollable Task Cards */}
-          {filteredTasks.length === 0 ? (
-            <div
-              style={{
-                flex: 1,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                flexDirection: "column",
-                gap: 4,
-                color: mutedText,
-                fontSize: 11.5,
-              }}
-            >
-              <span>Tidak ada tugas aktif di filter ini.</span>
-              <span style={{ fontSize: 10, opacity: 0.7 }}>Klik "+ Tambah tugas baru" untuk mulai mencatat.</span>
-            </div>
-          ) : (
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: 4.5,
-                overflowY: "auto",
-                flex: 1,
-                minHeight: 0,
-                paddingRight: 2,
-              }}
-            >
-              {filteredTasks.map((t) => {
-                const meta = getProjectMeta(t.project_id, t.project_title);
-                const dueDateStr = formatDueDate(t.due_date);
-
-                return (
-                  <div
-                    key={t.id}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 7,
-                      padding: "6px 8px",
-                      borderRadius: 7,
-                      background: cardBg,
-                      border: `1px solid ${borderCol}`,
-                      minWidth: 0,
-                      opacity: t.done ? 0.55 : 1,
-                      transition: "all 0.12s ease",
-                    }}
-                  >
-                    {/* Checkbox */}
-                    <button
-                      onClick={() => toggleDone(t)}
-                      title={t.done ? "Tandai belum selesai" : "Tandai selesai"}
+                  return (
+                    <div
+                      key={m.username}
+                      onClick={() => {
+                        setFilterMemberUsername(m.username);
+                        setSelectedFilter("all");
+                      }}
                       style={{
-                        width: 17,
-                        height: 17,
-                        borderRadius: 4,
-                        border: `1.5px solid ${t.done ? "#16a34a" : accentColor}`,
-                        background: t.done ? "#16a34a" : "transparent",
                         display: "flex",
                         alignItems: "center",
-                        justifyContent: "center",
+                        gap: 8,
+                        padding: "7px 10px",
+                        borderRadius: 8,
+                        background: cardBg,
+                        border: `1px solid ${borderCol}`,
                         cursor: "pointer",
-                        flexShrink: 0,
-                        padding: 0,
                       }}
                     >
-                      {t.done && <Check size={11} color="#ffffff" strokeWidth={3} />}
-                    </button>
-
-                    {/* Task Title */}
-                    <span
+                      <span
+                        style={{
+                          width: 26,
+                          height: 26,
+                          borderRadius: "50%",
+                          background: accentColor,
+                          color: "#fff",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          fontSize: 12,
+                          fontWeight: 700,
+                          flexShrink: 0,
+                        }}
+                      >
+                        {(m.name || m.username || "U")[0].toUpperCase()}
+                      </span>
+                      <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                          <span style={{ fontWeight: 600, fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            {m.name || m.username}
+                          </span>
+                          {m.admin && (
+                            <span style={{ fontSize: 9, padding: "0 4px", borderRadius: 4, background: "rgba(245, 158, 11, 0.2)", color: "#d97706", fontWeight: 700 }}>
+                              Admin
+                            </span>
+                          )}
+                        </div>
+                        <span style={{ fontSize: 10, opacity: 0.65 }}>
+                          @{m.username} • <b>{assignedCount}</b> tugas aktif
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 5, flex: 1, minHeight: 0 }}>
+              {/* Quick Inline Add Task Bar */}
+              <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+                {isAddingTask ? (
+                  <form onSubmit={handleCreateTask} style={{ display: "flex", gap: 5, flex: 1, minWidth: 0 }}>
+                    <input
+                      type="text"
+                      autoFocus
+                      value={newTaskTitle}
+                      onChange={(e) => setNewTaskTitle(e.target.value)}
+                      placeholder="Ketik judul tugas baru lalu tekan Enter..."
                       style={{
-                        fontWeight: 500,
-                        fontSize: 11.5,
-                        textDecoration: t.done ? "line-through" : "none",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
                         flex: 1,
                         minWidth: 0,
+                        padding: "4px 8px",
+                        borderRadius: 6,
+                        border: `1px solid ${accentColor}`,
+                        background: inputBg,
+                        color: textColor,
+                        fontSize: 11.5,
+                        outline: "none",
                       }}
-                    >
-                      {t.title}
-                    </span>
-
-                    {/* Project Tag */}
-                    <span
+                    />
+                    <select
+                      value={newTaskProjectId}
+                      onChange={(e) => setNewTaskProjectId(Number(e.target.value))}
                       style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 3,
-                        fontSize: 9.5,
-                        fontWeight: 600,
-                        padding: "1px 5px",
-                        borderRadius: 4,
-                        background: meta.bg,
-                        color: meta.color,
-                        flexShrink: 0,
+                        padding: "4px 6px",
+                        borderRadius: 6,
+                        border: `1px solid ${borderCol}`,
+                        background: inputBg,
+                        color: textColor,
+                        fontSize: 11,
+                        outline: "none",
                       }}
                     >
-                      <span>{meta.icon}</span>
-                      <span>{meta.name}</span>
-                    </span>
+                      {projects.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.title}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="submit"
+                      style={{
+                        padding: "4px 10px",
+                        borderRadius: 6,
+                        border: "none",
+                        background: accentColor,
+                        color: "#ffffff",
+                        fontSize: 11,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                      }}
+                    >
+                      Simpan
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsAddingTask(false)}
+                      style={{
+                        padding: "4px 8px",
+                        borderRadius: 6,
+                        border: `1px solid ${borderCol}`,
+                        background: "transparent",
+                        color: textColor,
+                        fontSize: 11,
+                        cursor: "pointer",
+                      }}
+                    >
+                      Batal
+                    </button>
+                  </form>
+                ) : (
+                  <button
+                    onClick={() => setIsAddingTask(true)}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
+                      padding: "3.5px 8px",
+                      borderRadius: 6,
+                      border: `1px dashed ${borderCol}`,
+                      background: surfaceBg,
+                      color: mutedText,
+                      fontSize: 11,
+                      cursor: "pointer",
+                      width: "100%",
+                    }}
+                  >
+                    <Plus size={12} color={accentColor} />
+                    <span>Tambah tugas baru...</span>
+                  </button>
+                )}
+              </div>
 
-                    {/* Labels Badges */}
-                    {t.labels && t.labels.length > 0 && (
-                      <div style={{ display: "flex", gap: 3, flexShrink: 0 }}>
-                        {t.labels.slice(0, 2).map((lbl) => {
-                          const s = getLabelStyle(lbl.title);
-                          return (
-                            <span
-                              key={lbl.id}
-                              style={{
-                                display: "inline-flex",
-                                alignItems: "center",
-                                gap: 2,
-                                fontSize: 9,
-                                fontWeight: 600,
-                                padding: "1px 4.5px",
-                                borderRadius: 4,
-                                background: s.bg,
-                                color: s.color,
-                              }}
-                            >
-                              <span>{s.icon}</span>
-                              <span>{lbl.title}</span>
-                            </span>
-                          );
-                        })}
+              {filterMemberUsername && (
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    padding: "2px 8px",
+                    borderRadius: 5,
+                    background: "rgba(37, 99, 235, 0.1)",
+                    color: "#2563eb",
+                    fontSize: 10.5,
+                    fontWeight: 600,
+                  }}
+                >
+                  <span>Memfilter tugas: @{filterMemberUsername}</span>
+                  <button
+                    onClick={() => setFilterMemberUsername(null)}
+                    style={{ background: "transparent", border: "none", color: "inherit", cursor: "pointer", fontSize: 10 }}
+                  >
+                    Hapus filter ✕
+                  </button>
+                </div>
+              )}
+
+              {filteredTasks.length === 0 ? (
+                <div
+                  style={{
+                    flex: 1,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    flexDirection: "column",
+                    gap: 4,
+                    color: mutedText,
+                    fontSize: 11.5,
+                  }}
+                >
+                  <span>Tidak ada tugas aktif di filter ini.</span>
+                  <span style={{ fontSize: 10, opacity: 0.7 }}>Klik "+ Tambah tugas baru" untuk mulai mencatat.</span>
+                </div>
+              ) : (
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 4.5,
+                    overflowY: "auto",
+                    flex: 1,
+                    minHeight: 0,
+                    paddingRight: 2,
+                  }}
+                >
+                  {filteredTasks.map((t) => {
+                    const meta = getProjectMeta(t.project_id, t.project_title);
+                    const dueDateStr = formatDueDate(t.due_date);
+
+                    return (
+                      <div
+                        key={t.id}
+                        onClick={() => openTaskDetail(t)}
+                        title="Klik untuk edit PIC, Deadline, Label & Komentar"
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 7,
+                          padding: "6px 8px",
+                          borderRadius: 7,
+                          background: cardBg,
+                          border: `1px solid ${borderCol}`,
+                          minWidth: 0,
+                          opacity: t.done ? 0.55 : 1,
+                          cursor: "pointer",
+                          transition: "all 0.12s ease",
+                        }}
+                      >
+                        <button
+                          onClick={(e) => toggleDone(t, e)}
+                          title={t.done ? "Tandai belum selesai" : "Tandai selesai"}
+                          style={{
+                            width: 17,
+                            height: 17,
+                            borderRadius: 4,
+                            border: `1.5px solid ${t.done ? "#16a34a" : accentColor}`,
+                            background: t.done ? "#16a34a" : "transparent",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            cursor: "pointer",
+                            flexShrink: 0,
+                            padding: 0,
+                          }}
+                        >
+                          {t.done && <Check size={11} color="#ffffff" strokeWidth={3} />}
+                        </button>
+
+                        <span
+                          style={{
+                            fontWeight: 500,
+                            fontSize: 11.5,
+                            textDecoration: t.done ? "line-through" : "none",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                            flex: 1,
+                            minWidth: 0,
+                          }}
+                        >
+                          {t.title}
+                        </span>
+
+                        <span
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 3,
+                            fontSize: 9.5,
+                            fontWeight: 600,
+                            padding: "1px 5px",
+                            borderRadius: 4,
+                            background: meta.bg,
+                            color: meta.color,
+                            flexShrink: 0,
+                          }}
+                        >
+                          <span>{meta.icon}</span>
+                          <span>{meta.name}</span>
+                        </span>
+
+                        {t.labels && t.labels.length > 0 && (
+                          <div style={{ display: "flex", gap: 3, flexShrink: 0 }}>
+                            {t.labels.slice(0, 2).map((lbl) => {
+                              const s = getLabelStyle(lbl.title);
+                              return (
+                                <span
+                                  key={lbl.id}
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: 2,
+                                    fontSize: 9,
+                                    fontWeight: 600,
+                                    padding: "1px 4.5px",
+                                    borderRadius: 4,
+                                    background: s.bg,
+                                    color: s.color,
+                                  }}
+                                >
+                                  <span>{s.icon}</span>
+                                  <span>{lbl.title}</span>
+                                </span>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        {t.assignees && t.assignees.length > 0 ? (
+                          <span
+                            title={`Ditugaskan ke: ${t.assignees.map((a) => a.name || a.username).join(", ")}`}
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 3,
+                              fontSize: 9.5,
+                              fontWeight: 600,
+                              padding: "1px 5px",
+                              borderRadius: 999,
+                              background: surfaceBg,
+                              color: textColor,
+                              flexShrink: 0,
+                            }}
+                          >
+                            <User size={10} color={accentColor} />
+                            <span>{t.assignees[0].name || t.assignees[0].username}</span>
+                          </span>
+                        ) : (
+                          <span style={{ fontSize: 9, opacity: 0.45, padding: "1px 4px", flexShrink: 0 }}>
+                            Unassigned
+                          </span>
+                        )}
+
+                        {dueDateStr && (
+                          <span
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 2.5,
+                              fontSize: 9,
+                              fontWeight: 500,
+                              color: mutedText,
+                              flexShrink: 0,
+                            }}
+                          >
+                            <Calendar size={9.5} />
+                            <span>{dueDateStr}</span>
+                          </span>
+                        )}
                       </div>
-                    )}
-
-                    {/* Assignee Badge */}
-                    {t.assignees && t.assignees.length > 0 ? (
-                      <span
-                        title={`Ditugaskan ke: ${t.assignees.map((a) => a.name || a.username).join(", ")}`}
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 3,
-                          fontSize: 9.5,
-                          fontWeight: 600,
-                          padding: "1px 5px",
-                          borderRadius: 999,
-                          background: surfaceBg,
-                          color: textColor,
-                          flexShrink: 0,
-                        }}
-                      >
-                        <User size={10} color={accentColor} />
-                        <span>{t.assignees[0].name || t.assignees[0].username}</span>
-                      </span>
-                    ) : (
-                      <span
-                        style={{
-                          fontSize: 9,
-                          opacity: 0.45,
-                          padding: "1px 4px",
-                          flexShrink: 0,
-                        }}
-                      >
-                        Unassigned
-                      </span>
-                    )}
-
-                    {/* Due Date */}
-                    {dueDateStr && (
-                      <span
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 2.5,
-                          fontSize: 9,
-                          fontWeight: 500,
-                          color: mutedText,
-                          flexShrink: 0,
-                        }}
-                      >
-                        <Calendar size={9.5} />
-                        <span>{dueDateStr}</span>
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
-        </div>
-      )}
         </>
       )}
     </div>
