@@ -2602,56 +2602,6 @@ export default function Island() {
     };
   }, [showVikunjaNotchBanner]);
 
-  // Background Vikunja SSE + 15s polling when Vikunja tab is not mounted
-  useEffect(() => {
-    if (currentTab === 18) return;
-    const token = localStorage.getItem("vikunja_token") || "";
-    if (!token) return;
-    const base = (localStorage.getItem("vikunja_url") || VIKUNJA_DEFAULT_URL).replace(/\/+$/, "");
-    let snapshot = null;
-
-    const pollTasks = async () => {
-      try {
-        const res = await fetch(
-          `${base}/api/v1/tasks/all?sort_by=due_date&order_by=asc&filter_by=done&filter_value=false`,
-          { headers: { Authorization: `Bearer ${token}` } }
-        );
-        if (!res.ok) return;
-        const data = await res.json();
-        const nextTasks = Array.isArray(data) ? data.slice(0, 12) : [];
-        const { nextMap, changes } = diffTasksSnapshot(snapshot, nextTasks);
-        if (snapshot !== null && changes.length > 0) {
-          const first = changes[0];
-          const label = first.kind === "new" ? "Tugas Baru" : "Tugas Diperbarui";
-          showVikunjaNotchBanner(first.kind, label, first.task);
-          if (localStorage.getItem("vikunja_sound_enabled") !== "false") {
-            playTaskChime();
-          }
-          if (localStorage.getItem("vikunja_browser_notif") === "true") {
-            showBrowserTaskNotification(`AKKarya: ${label}`, first.task.title || "Pembaruan tugas");
-          }
-        }
-        snapshot = nextMap;
-      } catch {
-        // ignore transient network errors
-      }
-    };
-
-    pollTasks();
-    const cleanup = subscribeVikunjaRealtime({
-      baseUrl: base,
-      onEvent: (parsed, eventType) => {
-        if (parsed?.task && (eventType?.includes("created") || parsed.eventName?.includes("created"))) {
-          showVikunjaNotchBanner("new", "Tugas Baru", parsed.task);
-        }
-        pollTasks();
-      },
-      onFallbackTick: pollTasks,
-    });
-
-    return cleanup;
-  }, [currentTab, showVikunjaNotchBanner]);
-
   useEffect(() => {
     const checkPrayerTime = () => {
       try {
@@ -2949,6 +2899,56 @@ export default function Island() {
 
   const currentTab = currentTabId;
   const totalTabs = visibleTabs.length;
+
+  // Background Vikunja SSE + 15s polling when Vikunja tab is not mounted
+  useEffect(() => {
+    if (currentTab === 18) return;
+    const token = localStorage.getItem("vikunja_token") || "";
+    if (!token) return;
+    const base = (localStorage.getItem("vikunja_url") || VIKUNJA_DEFAULT_URL).replace(/\/+$/, "");
+    let snapshot = null;
+
+    const pollTasks = async () => {
+      try {
+        const res = await fetch(
+          `${base}/api/v1/tasks/all?sort_by=due_date&order_by=asc&filter_by=done&filter_value=false`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (!res.ok) return;
+        const data = await res.json();
+        const nextTasks = Array.isArray(data) ? data.slice(0, 12) : [];
+        const { nextMap, changes } = diffTasksSnapshot(snapshot, nextTasks);
+        if (snapshot !== null && changes.length > 0) {
+          const first = changes[0];
+          const label = first.kind === "new" ? "Tugas Baru" : "Tugas Diperbarui";
+          showVikunjaNotchBanner(first.kind, label, first.task);
+          if (localStorage.getItem("vikunja_sound_enabled") !== "false") {
+            playTaskChime();
+          }
+          if (localStorage.getItem("vikunja_browser_notif") === "true") {
+            showBrowserTaskNotification(`AKKarya: ${label}`, first.task.title || "Pembaruan tugas");
+          }
+        }
+        snapshot = nextMap;
+      } catch {
+        // ignore transient network errors
+      }
+    };
+
+    pollTasks();
+    const cleanup = subscribeVikunjaRealtime({
+      baseUrl: base,
+      onEvent: (parsed, eventType) => {
+        if (parsed?.task && (eventType?.includes("created") || parsed.eventName?.includes("created"))) {
+          showVikunjaNotchBanner("new", "Tugas Baru", parsed.task);
+        }
+        pollTasks();
+      },
+      onFallbackTick: pollTasks,
+    });
+
+    return cleanup;
+  }, [currentTab, showVikunjaNotchBanner]);
 
   // Load tab shortcuts from main process & synchronize
   useEffect(() => {
