@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import bcrypt from "bcryptjs";
+import nodemailer from "nodemailer";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, "../public");
@@ -19,6 +20,35 @@ const ADMIN_USERS = new Set(
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean)
 );
+
+// ── SMTP mailer (opsional, aktif kalau SMTP_HOST ada) ──────────────────────
+const SMTP_ENABLED = !!process.env.SMTP_HOST;
+const mailer = SMTP_ENABLED
+  ? nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port: parseInt(process.env.SMTP_PORT || "587", 10),
+      secure: process.env.SMTP_SECURE === "true",
+      auth: {
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASS,
+      },
+    })
+  : null;
+
+async function sendMail({ to, subject, html }) {
+  if (!mailer) return;
+  try {
+    await mailer.sendMail({
+      from: process.env.SMTP_FROM || `"AKKarya" <${process.env.SMTP_USER}>`,
+      to,
+      subject,
+      html,
+    });
+    console.log(`[mail] sent "${subject}" → ${to}`);
+  } catch (err) {
+    console.error("[mail] failed:", err.message);
+  }
+}
 
 const pool = new pg.Pool({
   host: process.env.PGHOST || "postgres",
@@ -116,20 +146,27 @@ async function handleApi(req, res, pathname) {
     const p = String(password || "");
     if (!u || !p) return sendJson(res, 400, { error: "Username dan password wajib diisi." });
 
-    const resp = await fetch(`${APP_API_URL}/api/v1/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username: u, password: p }),
-    });
-    if (!resp.ok) {
+    // ── Auth langsung via PostgreSQL (tidak pakai Vikunja API) ──────────────
+    const userRow = await pool.query(
+      "SELECT id, username, email, name, password, status FROM users WHERE LOWER(username) = LOWER($1)",
+      [u]
+    );
+    if (userRow.rows.length === 0) {
+      return sendJson(res, 401, { error: "Username atau password salah." });
+    }
+    const user = userRow.rows[0];
+    if (user.status !== 0) {
+      return sendJson(res, 403, { error: "Akun ini dinonaktifkan." });
+    }
+    const passwordMatch = await bcrypt.compare(p, user.password);
+    if (!passwordMatch) {
       return sendJson(res, 401, { error: "Username atau password salah." });
     }
     if (!ADMIN_USERS.has(u.toLowerCase())) {
       return sendJson(res, 403, { error: "Akun ini tidak memiliki akses Admin Panel." });
     }
+    // ────────────────────────────────────────────────────────────────────────
 
-    const userRow = await pool.query("SELECT id, username, email FROM users WHERE LOWER(username) = LOWER($1)", [u]);
-    const user = userRow.rows[0] || { id: 0, username: u, email: "" };
     const token = signToken({
       id: user.id,
       username: user.username,
@@ -140,7 +177,7 @@ async function handleApi(req, res, pathname) {
     return sendJson(
       res,
       200,
-      { user },
+      { user: { id: user.id, username: user.username, email: user.email, name: user.name } },
       {
         "Set-Cookie": `akkarya_admin_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=43200`,
       }
@@ -218,32 +255,46 @@ async function handleApi(req, res, pathname) {
       return sendJson(res, 409, { error: "Username atau email sudah terdaftar." });
     }
 
-    // Try Vikunja register endpoint first (creates Inbox + valid hash)
-    const reg = await fetch(`${APP_API_URL}/api/v1/register`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username: u, email: e, password: p }),
-    });
-
-    if (reg.ok) {
-      const created = await reg.json();
-      if (n) {
-        await pool.query("UPDATE users SET name = $1 WHERE id = $2", [n, created.id]);
-      }
-      logAudit(session.username, "CREATE_USER", u);
-      return sendJson(res, 201, { user: { ...created, name: n } });
-    }
-
-    // Fallback: direct Postgres insert with bcryptjs ($2a$10$) when public registration is disabled
-    const hash = await bcrypt.hash(p, 10);
+    // ── Langsung insert ke DB (bcrypt $2b$14$), tidak pakai Vikunja API ────
+    const hash = await bcrypt.hash(p, 14);
     const ins = await pool.query(
       `INSERT INTO users (username, email, name, password, status, created, updated)
        VALUES ($1, $2, $3, $4, 0, NOW(), NOW())
        RETURNING id, username, email, name, status, created`,
       [u, e, n, hash]
     );
+    const newUser = ins.rows[0];
+
+    // Buat Inbox project untuk user baru (diperlukan Vikunja)
+    await pool.query(
+      `INSERT INTO projects (title, owner_id, is_archived, created, updated)
+       VALUES ('Inbox', $1, false, NOW(), NOW())`,
+      [newUser.id]
+    ).catch(() => {}); // abaikan jika sudah ada
+
+    // Kirim email welcome jika SMTP aktif
+    await sendMail({
+      to: e,
+      subject: "Selamat datang di AKKarya Project Management!",
+      html: `
+        <div style="font-family:Inter,sans-serif;max-width:480px;margin:auto;padding:32px;">
+          <h2 style="color:#1967d2;">Selamat datang, ${n || u}! 👋</h2>
+          <p>Akun Anda di <strong>AKKarya Project Management</strong> telah dibuat oleh admin.</p>
+          <table style="margin:24px 0;background:#f8fafc;border-radius:8px;padding:16px;width:100%;">
+            <tr><td style="color:#64748b;padding:4px 0;">URL</td><td><a href="https://project-manajement.sir-l.web.id">project-manajement.sir-l.web.id</a></td></tr>
+            <tr><td style="color:#64748b;padding:4px 0;">Username</td><td><strong>${u}</strong></td></tr>
+            <tr><td style="color:#64748b;padding:4px 0;">Password</td><td><strong>${p}</strong></td></tr>
+          </table>
+          <p style="color:#ef4444;font-size:13px;">⚠️ Segera ganti password setelah login pertama.</p>
+          <a href="https://project-manajement.sir-l.web.id" style="display:inline-block;background:#1967d2;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:600;">Login Sekarang</a>
+          <p style="color:#94a3b8;font-size:12px;margin-top:32px;">AKKarya © 2026</p>
+        </div>
+      `,
+    });
+    // ────────────────────────────────────────────────────────────────────────
+
     logAudit(session.username, "CREATE_USER", u);
-    return sendJson(res, 201, { user: ins.rows[0] });
+    return sendJson(res, 201, { user: newUser });
   }
 
   const statusMatch = pathname.match(/^\/api\/users\/(\d+)\/status$/);

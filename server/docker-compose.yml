@@ -123,6 +123,12 @@ services:
       REALTIME_URL: http://realtime-bridge:3457
       ADMIN_USERS: ${ADMIN_USERS:-admin}
       ADMIN_SESSION_SECRET: ${VIKUNJA_JWT_SECRET:?VIKUNJA_JWT_SECRET is required}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
     ports:
       - "127.0.0.1:3458:3458"
     healthcheck:

@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
+    "nodemailer": "^6.9.16",
     "pg": "^8.13.1"
   }
 }
