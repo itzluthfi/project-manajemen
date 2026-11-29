@@ -114,7 +114,7 @@ export default class ErrorBoundary extends React.Component {
                 }}
               >
                 <Home size={11} />
-                Return to Clock
+                Kembali ke Beranda
               </button>
             )}
           </div>

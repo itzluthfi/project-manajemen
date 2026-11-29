@@ -206,7 +206,18 @@ export default function VikunjaTasks({
 }) {
   const [url, setUrl] = useState(() => localStorage.getItem("vikunja_url") || DEFAULT_URL);
   const [activeProfileId, setActiveProfileId] = useState(() => localStorage.getItem("akkarya_active_profile") || "luthfi");
+  const [customUser, setCustomUser] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("akkarya_custom_user") || "null");
+    } catch {
+      return null;
+    }
+  });
   const [token, setToken] = useState(() => localStorage.getItem("vikunja_token") || "");
+  const [showLoginForm, setShowLoginForm] = useState(() => !localStorage.getItem("vikunja_token"));
+  const [loginUsername, setLoginUsername] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
   
   const [projects, setProjects] = useState([]);
   const [teams, setTeams] = useState([]);
@@ -238,8 +249,18 @@ export default function VikunjaTasks({
   browserNotifRef.current = browserNotifEnabled;
 
   const currentProfile = useMemo(() => {
+    if (customUser) {
+      return {
+        id: "custom",
+        name: customUser.name || customUser.username,
+        username: customUser.username,
+        role: customUser.is_admin ? "Administrator" : "Member",
+        avatar: (customUser.name || customUser.username || "U")[0].toUpperCase(),
+        color: accentColor,
+      };
+    }
     return PRESET_PROFILES.find((p) => p.id === activeProfileId) || PRESET_PROFILES[0];
-  }, [activeProfileId]);
+  }, [activeProfileId, customUser, accentColor]);
 
   // Color & Style tokens
   const surfaceBg = isLight ? "rgba(15, 23, 42, 0.04)" : "rgba(255, 255, 255, 0.06)";
@@ -276,6 +297,7 @@ export default function VikunjaTasks({
     try {
       setLoading(true);
       setError(null);
+      setLoginError("");
       const base = url.replace(/\/+$/, "");
       const res = await fetch(`${base}/api/v1/login`, {
         method: "POST",
@@ -286,9 +308,12 @@ export default function VikunjaTasks({
       const data = await res.json();
       if (data.token) {
         setToken(data.token);
+        setCustomUser(null);
+        localStorage.removeItem("akkarya_custom_user");
         localStorage.setItem("vikunja_token", data.token);
         localStorage.setItem("akkarya_active_profile", profile.id);
         setActiveProfileId(profile.id);
+        setShowLoginForm(false);
         setShowProfileMenu(false);
         return data.token;
       }
@@ -300,12 +325,72 @@ export default function VikunjaTasks({
     return null;
   }, [url]);
 
+  // Manual username/password login for any user
+  const handleManualLogin = async (e) => {
+    e?.preventDefault();
+    const u = loginUsername.trim();
+    const p = loginPassword;
+    if (!u || !p) {
+      setLoginError("Username dan password wajib diisi");
+      return;
+    }
+    try {
+      setLoading(true);
+      setLoginError("");
+      const base = url.replace(/\/+$/, "");
+      const res = await fetch(`${base}/api/v1/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: u, password: p }),
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.message || "Username atau password salah");
+      }
+      const data = await res.json();
+      if (data.token) {
+        // Fetch user info
+        let userInfo = { username: u, name: u };
+        try {
+          const uRes = await fetch(`${base}/api/v1/user`, {
+            headers: { Authorization: `Bearer ${data.token}` },
+          });
+          if (uRes.ok) {
+            userInfo = await uRes.json();
+          }
+        } catch {}
+
+        setToken(data.token);
+        setCustomUser(userInfo);
+        localStorage.setItem("vikunja_token", data.token);
+        localStorage.setItem("akkarya_custom_user", JSON.stringify(userInfo));
+        setShowLoginForm(false);
+        setLoginPassword("");
+        await fetchAllData({ overrideToken: data.token });
+      }
+    } catch (err) {
+      setLoginError(err.message || "Gagal masuk ke AKKarya");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleLogout = () => {
+    setToken("");
+    setCustomUser(null);
+    setTasks([]);
+    setProjects([]);
+    localStorage.removeItem("vikunja_token");
+    localStorage.removeItem("akkarya_custom_user");
+    setShowProfileMenu(false);
+    setShowLoginForm(true);
+  };
+
   // Master fetch: loads projects, teams, and tasks across all projects
   const fetchAllData = useCallback(async ({ silent = false, overrideToken = null } = {}) => {
     const activeTok = overrideToken || token;
     if (!activeTok) {
-      // Auto login with default profile if no token
-      await loginProfile(currentProfile);
+      setShowLoginForm(true);
       return;
     }
     if (!silent) setLoading(true);
@@ -377,14 +462,12 @@ export default function VikunjaTasks({
     }
   }, [url, token, currentProfile, loginProfile, emitTaskNotification]);
 
-  // Initial auto-login & data fetch
+  // Initial data fetch if already authenticated
   useEffect(() => {
-    if (!token) {
-      loginProfile(currentProfile).then((tok) => {
-        if (tok) fetchAllData({ overrideToken: tok });
-      });
-    } else {
+    if (token) {
       fetchAllData();
+    } else {
+      setShowLoginForm(true);
     }
   }, []); // Run on mount
 
@@ -730,9 +813,30 @@ export default function VikunjaTasks({
                       </span>
                       <span style={{ fontSize: 9.5, opacity: 0.65 }}>{p.role}</span>
                     </div>
-                    {p.id === activeProfileId && <Check size={12} color={accentColor} />}
+                    {!customUser && p.id === activeProfileId && <Check size={12} color={accentColor} />}
                   </button>
                 ))}
+                <div style={{ borderTop: `1px solid ${borderCol}`, margin: "3px 0" }} />
+                <button
+                  onClick={handleLogout}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "5px 8px",
+                    borderRadius: 6,
+                    border: "none",
+                    background: "transparent",
+                    color: errorColor,
+                    cursor: "pointer",
+                    fontSize: 11,
+                    fontWeight: 600,
+                    width: "100%",
+                    textAlign: "left",
+                  }}
+                >
+                  <span>🔑 Login Akun Lain / Keluar</span>
+                </button>
               </div>
             )}
           </div>
@@ -817,6 +921,162 @@ export default function VikunjaTasks({
         </div>
       )}
 
+      {(!token || showLoginForm) ? (
+        /* Clean Login Screen inside Notch */
+        <div
+          style={{
+            flex: 1,
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "center",
+            gap: 8,
+            padding: "4px 6px",
+          }}
+        >
+          <form
+            onSubmit={handleManualLogin}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 6,
+              background: cardBg,
+              border: `1px solid ${borderCol}`,
+              borderRadius: 10,
+              padding: "10px 12px",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <span style={{ fontWeight: 700, fontSize: 12 }}>Masuk ke Akun AKKarya</span>
+              <button
+                type="button"
+                onClick={() => {
+                  const regUrl = `${url.replace(/\/+$/, "")}/register`;
+                  window.electronAPI?.openExternal ? window.electronAPI.openExternal(regUrl) : window.open(regUrl, "_blank");
+                }}
+                style={{
+                  background: "transparent",
+                  border: "none",
+                  color: accentColor,
+                  fontSize: 10.5,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  textDecoration: "underline",
+                }}
+              >
+                Daftar akun baru di Web ↗
+              </button>
+            </div>
+
+            {loginError && (
+              <div style={{ fontSize: 10.5, color: errorColor, fontWeight: 600 }}>
+                ⚠️ {loginError}
+              </div>
+            )}
+
+            <div style={{ display: "flex", gap: 6 }}>
+              <input
+                type="text"
+                value={loginUsername}
+                onChange={(e) => setLoginUsername(e.target.value)}
+                placeholder="Username / Email..."
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  padding: "5px 8px",
+                  borderRadius: 6,
+                  border: `1px solid ${borderCol}`,
+                  background: inputBg,
+                  color: textColor,
+                  fontSize: 11.5,
+                  outline: "none",
+                }}
+              />
+              <input
+                type="password"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                placeholder="Password..."
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  padding: "5px 8px",
+                  borderRadius: 6,
+                  border: `1px solid ${borderCol}`,
+                  background: inputBg,
+                  color: textColor,
+                  fontSize: 11.5,
+                  outline: "none",
+                }}
+              />
+              <button
+                type="submit"
+                disabled={loading}
+                style={{
+                  padding: "5px 14px",
+                  borderRadius: 6,
+                  border: "none",
+                  background: accentColor,
+                  color: "#ffffff",
+                  fontSize: 11.5,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  flexShrink: 0,
+                }}
+              >
+                {loading ? "..." : "Masuk"}
+              </button>
+            </div>
+          </form>
+
+          {/* Quick 1-Click Login for Core Team */}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, flexWrap: "wrap" }}>
+            <span style={{ fontSize: 10, color: mutedText, fontWeight: 600 }}>
+              Quick Login Tim:
+            </span>
+            <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
+              {PRESET_PROFILES.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => handleSwitchProfile(p)}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 4,
+                    padding: "3px 8px",
+                    borderRadius: 999,
+                    border: `1px solid ${borderCol}`,
+                    background: surfaceBg,
+                    color: textColor,
+                    fontSize: 10.5,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  <span
+                    style={{
+                      width: 14,
+                      height: 14,
+                      borderRadius: "50%",
+                      background: p.color,
+                      color: "#fff",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontSize: 8.5,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {p.avatar}
+                  </span>
+                  <span>{p.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <>
       {/* Project & View Filter Tabs Bar */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, overflowX: "auto" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
@@ -1307,6 +1567,8 @@ export default function VikunjaTasks({
             </div>
           )}
         </div>
+      )}
+        </>
       )}
     </div>
   );

@@ -22,7 +22,8 @@ import {
 export default function QuickNotes({
   onTaskCreated,
   accentColor = "#10b981",
-  textColor = "#ffffff"
+  textColor = "#0f172a",
+  isLight = true
 }) {
   const [viewMode, setViewMode] = useState("composer"); // 'composer' | 'inbox'
   const [filter, setFilter] = useState("all"); // 'all' | 'recent' | 'pinned' | 'archived'
@@ -569,12 +570,12 @@ export default function QuickNotes({
           height: "100%",
           borderRadius: 16,
           padding: 4,
-          background: "linear-gradient(145deg, #1a2a24 0%, #0f1815 55%, #070b0a 100%)",
-          boxShadow: `
-            0 10px 22px rgba(0, 0, 0, 0.85),
-            inset 0 1.5px 2px color-mix(in srgb, var(--island-text-color, #0f172a) 16%, transparent),
-            inset 0 -2px 4px rgba(0, 0, 0, 0.9)
-          `,
+          background: isLight
+            ? "linear-gradient(145deg, #f8fafc 0%, #e2e8f0 100%)"
+            : "linear-gradient(145deg, #1a2a24 0%, #0f1815 55%, #070b0a 100%)",
+          boxShadow: isLight
+            ? "0 2px 10px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255,255,255,0.9)"
+            : `0 10px 22px rgba(0, 0, 0, 0.85), inset 0 1.5px 2px color-mix(in srgb, var(--island-text-color, #0f172a) 16%, transparent), inset 0 -2px 4px rgba(0, 0, 0, 0.9)`,
           flexShrink: 0,
           boxSizing: "border-box",
           display: "flex"
@@ -587,8 +588,12 @@ export default function QuickNotes({
             width: "100%",
             height: "100%",
             borderRadius: 13,
-            background: "linear-gradient(180deg, #0c1311 0%, #070b0a 100%)",
-            boxShadow: "inset 0 4px 10px rgba(0, 0, 0, 0.92)",
+            background: isLight
+              ? "#ffffff"
+              : "linear-gradient(180deg, #0c1311 0%, #070b0a 100%)",
+            boxShadow: isLight
+              ? "inset 0 1px 3px rgba(15, 23, 42, 0.06)"
+              : "inset 0 4px 10px rgba(0, 0, 0, 0.92)",
             padding: "6px 7px",
             display: "flex",
             flexDirection: "column",
@@ -602,9 +607,15 @@ export default function QuickNotes({
           {/* Top Header Card */}
           <div
             style={{
-              background: "linear-gradient(180deg, #131f1b 0%, #0b1310 100%)",
-              border: "1px solid rgba(16, 185, 129, 0.25)",
-              boxShadow: "0 3px 8px rgba(0,0,0,0.7), inset 0 1px 1px rgba(255,255,255,0.12)",
+              background: isLight
+                ? "#f1f5f9"
+                : "linear-gradient(180deg, #131f1b 0%, #0b1310 100%)",
+              border: isLight
+                ? "1px solid rgba(15, 23, 42, 0.1)"
+                : "1px solid rgba(16, 185, 129, 0.25)",
+              boxShadow: isLight
+                ? "0 1px 3px rgba(15, 23, 42, 0.06)"
+                : "0 3px 8px rgba(0,0,0,0.7), inset 0 1px 1px rgba(255,255,255,0.12)",
               borderRadius: 10,
               padding: "6px 8px",
               display: "flex",
@@ -634,15 +645,17 @@ export default function QuickNotes({
                 title={viewMode === "composer" ? "View Notes Inbox" : "Compose New Note"}
                 style={{
                   background: viewMode === "composer"
-                    ? "linear-gradient(180deg, #0d3326 0%, #071e16 100%)"
-                    : "linear-gradient(180deg, #1f242c 0%, #13171d 100%)",
+                    ? (isLight ? "#dcfce7" : "linear-gradient(180deg, #0d3326 0%, #071e16 100%)")
+                    : (isLight ? "#e2e8f0" : "linear-gradient(180deg, #1f242c 0%, #13171d 100%)"),
                   border: viewMode === "composer"
                     ? "1px solid rgba(16, 185, 129, 0.42)"
                     : "1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 14%, transparent)",
-                  boxShadow: "0 2px 5px rgba(0,0,0,0.7), inset 0 1px 1px rgba(255,255,255,0.14)",
+                  boxShadow: isLight
+                    ? "0 1px 2px rgba(15, 23, 42, 0.06)"
+                    : "0 2px 5px rgba(0,0,0,0.7), inset 0 1px 1px rgba(255,255,255,0.14)",
                   borderRadius: 6,
                   padding: "2.5px 6px",
-                  color: viewMode === "composer" ? "#10b981" : "#ffffff",
+                  color: viewMode === "composer" ? "#059669" : (isLight ? "#0f172a" : "#ffffff"),
                   fontSize: 9.5,
                   fontWeight: 700,
                   cursor: "pointer",
@@ -674,12 +687,16 @@ export default function QuickNotes({
                 alignItems: "center",
                 justifyContent: "center",
                 gap: 5,
-                background: "linear-gradient(180deg, #0e3226 0%, #081e17 100%)",
+                background: isLight
+                  ? "#ecfdf5"
+                  : "linear-gradient(180deg, #0e3226 0%, #081e17 100%)",
                 border: "1px solid rgba(16, 185, 129, 0.38)",
-                boxShadow: "0 2px 6px rgba(0,0,0,0.75), inset 0 1px 1px rgba(255,255,255,0.15)",
+                boxShadow: isLight
+                  ? "0 1px 2px rgba(15, 23, 42, 0.06)"
+                  : "0 2px 6px rgba(0,0,0,0.75), inset 0 1px 1px rgba(255,255,255,0.15)",
                 borderRadius: 7,
                 padding: "4px 8px",
-                color: "#34d399",
+                color: isLight ? "#059669" : "#34d399",
                 fontSize: 9.5,
                 fontWeight: 700,
                 cursor: "pointer",
@@ -836,9 +853,15 @@ export default function QuickNotes({
           borderRadius: 16,
           padding: "7px 10px",
           boxSizing: "border-box",
-          background: "linear-gradient(180deg, #090c0b 0%, #0e1412 100%)",
-          border: "1px solid rgba(16, 185, 129, 0.18)",
-          boxShadow: "inset 0 4px 12px rgba(0, 0, 0, 0.94), 0 4px 12px rgba(0, 0, 0, 0.6)",
+          background: isLight
+            ? "#ffffff"
+            : "linear-gradient(180deg, #090c0b 0%, #0e1412 100%)",
+          border: isLight
+            ? "1px solid rgba(15, 23, 42, 0.12)"
+            : "1px solid rgba(16, 185, 129, 0.18)",
+          boxShadow: isLight
+            ? "0 2px 10px rgba(15, 23, 42, 0.06)"
+            : "inset 0 4px 12px rgba(0, 0, 0, 0.94), 0 4px 12px rgba(0, 0, 0, 0.6)",
           display: "flex",
           flexDirection: "column",
           gap: 6,
@@ -862,9 +885,11 @@ export default function QuickNotes({
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
-                background: "#060807",
-                border: "1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)",
-                boxShadow: "inset 0 2px 6px rgba(0, 0, 0, 0.9)",
+                background: isLight ? "#f8fafc" : "#060807",
+                border: isLight
+                  ? "1px solid rgba(15, 23, 42, 0.1)"
+                  : "1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)",
+                boxShadow: isLight ? "none" : "inset 0 2px 6px rgba(0, 0, 0, 0.9)",
                 borderRadius: 9,
                 padding: "4px 9px"
               }}
@@ -931,12 +956,16 @@ export default function QuickNotes({
               placeholder="Jot down a quick thought, paste a link, or use Ctrl+Enter to save..."
               style={{
                 flex: 1,
-                background: "#060807",
-                border: "1px solid rgba(16, 185, 129, 0.22)",
-                boxShadow: "inset 0 4px 10px rgba(0, 0, 0, 0.94), 0 1px 1px rgba(255, 255, 255, 0.04)",
+                background: isLight ? "#f8fafc" : "#060807",
+                border: isLight
+                  ? "1px solid rgba(15, 23, 42, 0.12)"
+                  : "1px solid rgba(16, 185, 129, 0.22)",
+                boxShadow: isLight
+                  ? "inset 0 1px 3px rgba(15, 23, 42, 0.05)"
+                  : "inset 0 4px 10px rgba(0, 0, 0, 0.94), 0 1px 1px rgba(255, 255, 255, 0.04)",
                 borderRadius: 10,
                 padding: "7px 10px",
-                color: "#ffffff",
+                color: isLight ? "#0f172a" : "#ffffff",
                 fontSize: 11.5,
                 lineHeight: "1.45",
                 fontFamily: iosFontStack,

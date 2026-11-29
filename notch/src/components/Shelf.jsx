@@ -370,7 +370,7 @@ function renderFileVisual(itemOrExt, isFolderParam, iconDataUrlParam, thumbnailD
 
 const getFileTypeIcon = renderFileVisual;
 
-export default function Shelf({ accentColor = "#38bdf8" }) {
+export default function Shelf({ accentColor = "#38bdf8", textColor = "#0f172a", isLight = true }) {
   const [items, setItems] = useState([]);
   const [isDragOver, setIsDragOver] = useState(false);
   const [hoveredItemId, setHoveredItemId] = useState(null);

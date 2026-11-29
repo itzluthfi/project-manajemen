@@ -7507,9 +7507,10 @@ export default function Island() {
 
             {/* Quick Notes & Contextual Capture */}
             {currentTab === 15 && (
-              <ErrorBoundary tabName="Quick Notes" onGoHome={() => setTabState([2, -1])}>
+              <ErrorBoundary tabName="Quick Notes" onGoHome={() => setTabState([18, -1])}>
                 <QuickNotes
                   textColor={textColor}
+                  isLight={isLightTheme}
                   accentColor="#10b981"
                   onTaskCreated={(task) => {
                     const taskTitle = typeof task === "string" ? task : (task?.title || task?.text || task?.name || "Untitled Task");
@@ -7528,14 +7529,14 @@ export default function Island() {
 
             {/* Shelf - Session File Stash */}
             {currentTab === 16 && (
-              <ErrorBoundary tabName="Shelf" onGoHome={() => setTabState([2, -1])}>
+              <ErrorBoundary tabName="Shelf" onGoHome={() => setTabState([18, -1])}>
                 <Shelf accentColor="#38bdf8" textColor={textColor} isLight={isLightTheme} />
               </ErrorBoundary>
             )}
 
             {/* Prayer - Islamic Prayer Times & Celestial Arc */}
             {currentTab === 17 && (
-              <ErrorBoundary tabName="Prayer" onGoHome={() => setTabState([2, -1])}>
+              <ErrorBoundary tabName="Prayer" onGoHome={() => setTabState([18, -1])}>
                 <Prayer
                   accentColor="#38bdf8"
                   textColor={textColor}
@@ -9750,6 +9751,17 @@ export default function Island() {
                           General Preferences
                         </div>
                         <div style={settingsGroupCardStyle}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)' }}>
+                            <span style={{ fontSize: 12, fontWeight: 500, color: textColor }}>Theme Mode</span>
+                            <AppleSegmented
+                              value={isLightTheme ? "light" : "sleek-black"}
+                              options={[
+                                { value: 'light', label: '☀️ Light' },
+                                { value: 'sleek-black', label: '🌙 Dark' }
+                              ]}
+                              onChange={(val) => setTheme(val)}
+                            />
+                          </div>
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)' }}>
                             <span style={{ fontSize: 12, fontWeight: 500, color: textColor }}>12/24 Hour Format</span>
                             <AppleSegmented
