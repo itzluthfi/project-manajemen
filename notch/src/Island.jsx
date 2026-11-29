@@ -3556,7 +3556,7 @@ export default function Island() {
   const height = isAnyBanner
     ? 46
     : mode === "large"
-      ? (currentTab === 18 ? 275 : (currentTab === 14 ? 278 : (currentTab === 9 ? 220 : (currentTab === 15 ? 185 : (currentTab === 16 || currentTab === 17 ? 175 : (currentTab === 12 ? 175 : (currentTab === 1 ? 162 : 145)))))))
+      ? (currentTab === 18 ? 300 : (currentTab === 14 ? 305 : (currentTab === 9 ? 248 : (currentTab === 15 ? 212 : (currentTab === 16 || currentTab === 17 ? 202 : (currentTab === 12 ? 202 : (currentTab === 1 ? 188 : 172)))))))
       : 40;
 
   useEffect(() => {
@@ -6237,13 +6237,15 @@ export default function Island() {
             exit="exit"
             style={{
               width: "100%",
-              height: "100%",
               display: "flex",
               flexDirection: "column",
               alignItems: "center",
               justifyContent: "center",
               position: "absolute",
-              inset: 0,
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 28,
               overflow: "hidden",
               borderRadius: "inherit"
             }}
@@ -10531,6 +10533,101 @@ export default function Island() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Clean Mini Navigation Dock when Expanded */}
+      {mode === "large" && (
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          style={{
+            position: "absolute",
+            bottom: 0,
+            left: 0,
+            right: 0,
+            height: 28,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            padding: "0 10px",
+            borderTop: `1px solid ${isLightTheme ? "rgba(15, 23, 42, 0.08)" : "rgba(255, 255, 255, 0.08)"}`,
+            background: isLightTheme ? "rgba(248, 250, 252, 0.72)" : "rgba(15, 23, 42, 0.55)",
+            backdropFilter: "blur(8px)",
+            zIndex: 40,
+            userSelect: "none",
+          }}
+        >
+          <button
+            onClick={() => moveTab(-1)}
+            title="Halaman sebelumnya"
+            style={{
+              background: "transparent",
+              border: "none",
+              color: textColor,
+              opacity: 0.7,
+              cursor: "pointer",
+              padding: "2px 6px",
+              display: "flex",
+              alignItems: "center",
+              borderRadius: 6,
+            }}
+          >
+            <ChevronLeft size={13} />
+          </button>
+
+          <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+            {[
+              { id: 18, label: "AKKarya", icon: <Layers size={11} /> },
+              { id: 2, label: "Jam", icon: <Clock size={11} /> },
+              { id: 16, label: "Shelf", icon: <Inbox size={11} /> },
+              { id: 15, label: "Notes", icon: <FileText size={11} /> },
+              { id: 9, label: "Settings", icon: <Settings size={11} /> },
+            ].map((item) => {
+              const isActive = currentTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setTabState([item.id, item.id > currentTab ? 1 : -1])}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 4,
+                    padding: "2px 8px",
+                    borderRadius: 999,
+                    border: "none",
+                    background: isActive ? "#1967d2" : "transparent",
+                    color: isActive ? "#ffffff" : textColor,
+                    opacity: isActive ? 1 : 0.75,
+                    fontSize: 10.5,
+                    fontWeight: isActive ? 600 : 500,
+                    cursor: "pointer",
+                    transition: "all 0.15s ease",
+                  }}
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            onClick={() => moveTab(1)}
+            title="Halaman berikutnya"
+            style={{
+              background: "transparent",
+              border: "none",
+              color: textColor,
+              opacity: 0.7,
+              cursor: "pointer",
+              padding: "2px 6px",
+              display: "flex",
+              alignItems: "center",
+              borderRadius: 6,
+            }}
+          >
+            <ChevronRight size={13} />
+          </button>
+        </div>
+      )}
       </div>
 
     </motion.div >

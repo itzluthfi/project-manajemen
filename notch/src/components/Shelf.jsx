@@ -734,8 +734,8 @@ export default function Shelf({ accentColor = "#38bdf8" }) {
             title="Add files to Shelf"
             style={{
               background: "color-mix(in srgb, var(--island-text-color, #0f172a) 10%, transparent)",
-              border: "1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 12%, transparent)",
-              color: "#e5e7eb",
+              border: "1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 16%, transparent)",
+              color: textColor,
               borderRadius: 999,
               padding: "2px 10px",
               fontSize: 11,
@@ -746,13 +746,13 @@ export default function Shelf({ accentColor = "#38bdf8" }) {
             }}
             onMouseEnter={(e) => {
               e.currentTarget.style.background = "rgba(56, 189, 248, 0.22)";
-              e.currentTarget.style.color = "#ffffff";
+              e.currentTarget.style.color = isLight ? "#0369a1" : "#ffffff";
               e.currentTarget.style.borderColor = "rgba(56, 189, 248, 0.45)";
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.background = "color-mix(in srgb, var(--island-text-color, #0f172a) 10%, transparent)";
-              e.currentTarget.style.color = "#e5e7eb";
-              e.currentTarget.style.borderColor = "color-mix(in srgb, var(--island-text-color, #0f172a) 12%, transparent)";
+              e.currentTarget.style.color = textColor;
+              e.currentTarget.style.borderColor = "color-mix(in srgb, var(--island-text-color, #0f172a) 16%, transparent)";
             }}
           >
             + Add
@@ -1009,7 +1009,7 @@ export default function Shelf({ accentColor = "#38bdf8" }) {
                   <span style={{
                     fontSize: 10.5,
                     fontWeight: 600,
-                    color: "#f3f4f6",
+                    color: textColor,
                     textAlign: "center",
                     width: "100%",
                     maxHeight: 26,
