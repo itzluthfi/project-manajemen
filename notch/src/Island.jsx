@@ -1492,7 +1492,7 @@ const TABS = [
   { id: 15, name: "Quick Notes", icon: (color) => <FileText size={16} color={color} /> },
   { id: 16, name: "Shelf", icon: (color) => <Inbox size={16} color={color} /> },
   { id: 17, name: "Prayer", icon: (color) => <Moon size={16} color={color} /> },
-  { id: 18, name: "AKKarya", icon: (color) => <Check size={16} color={color} /> },
+  { id: 18, name: "AKKarya", icon: (color) => <Layers size={16} color={color} /> },
   { id: 3, name: "Now Playing", icon: (color) => <Music size={16} color={color} /> },
   { id: 4, name: "Calendar", icon: (color) => <CalendarIcon size={16} color={color} /> },
   { id: 5, name: "Notifications", icon: (color) => <Bell size={16} color={color} /> },
@@ -2315,6 +2315,16 @@ export default function Island() {
       const rawSaved = JSON.parse(localStorage.getItem("tab-order") || "null");
       if (Array.isArray(rawSaved)) {
         const saved = rawSaved.filter(id => id !== 11 && id !== 13);
+        // Ensure AKKarya (tab 18) is always included and prioritized at the front
+        if (!saved.includes(18)) {
+          saved.unshift(18);
+        } else {
+          const idx18 = saved.indexOf(18);
+          if (idx18 > 0 && !localStorage.getItem("tab-order-customized")) {
+            saved.splice(idx18, 1);
+            saved.unshift(18);
+          }
+        }
         if (!saved.includes(12)) {
           const idx2 = saved.indexOf(2);
           if (idx2 !== -1) saved.splice(idx2 + 1, 0, 12);
@@ -2348,10 +2358,24 @@ export default function Island() {
         return saved;
       }
     } catch {}
-    return [2, 12, 14, 15, 16, 17, 4, 5, 6, 7, 8, 10, 0, 1, 3, 9];
+    return [18, 2, 12, 14, 15, 16, 17, 4, 5, 6, 7, 8, 10, 0, 1, 3, 9];
   });
-  const [hiddenTabs, setHiddenTabs] = useState(() => JSON.parse(localStorage.getItem("hidden-tabs") || "[6]"));
-  const [defaultTabId, setDefaultTabId] = useState(() => Number(localStorage.getItem("default-tab") || 2));
+  const [hiddenTabs, setHiddenTabs] = useState(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem("hidden-tabs") || "[6]");
+      return Array.isArray(raw) ? raw.filter(id => id !== 18) : [6];
+    } catch {
+      return [6];
+    }
+  });
+  const [defaultTabId, setDefaultTabId] = useState(() => {
+    const saved = localStorage.getItem("default-tab");
+    if (!saved || saved === "2") {
+      localStorage.setItem("default-tab", "18");
+      return 18;
+    }
+    return Number(saved);
+  });
 
   const moveTabOrder = (fromIdx, toIdx) => {
     if (toIdx < 0 || toIdx >= tabOrder.length) return;
@@ -2893,8 +2917,9 @@ export default function Island() {
   }, [tabOrder, hiddenTabs, isMusicActive]);
 
   const [[currentTabId, direction], setTabState] = useState(() => {
-    const id = visibleTabs.includes(defaultTabId) ? defaultTabId : (visibleTabs[0] ?? 0);
-    return [id, 0];
+    // Default directly to AKKarya Project Hub (tab 18)
+    const preferred = visibleTabs.includes(18) ? 18 : (visibleTabs.includes(defaultTabId) ? defaultTabId : (visibleTabs[0] ?? 18));
+    return [preferred, 0];
   });
 
   const currentTab = currentTabId;
@@ -3520,7 +3545,7 @@ export default function Island() {
   const width = isAnyBanner
     ? ((isPrayerBanner || isVikunjaBanner || isUpdateBanner) ? 320 : 300)
     : mode === "large"
-      ? (currentTab === 14 ? 885 : (currentTab === 9 ? 620 : (currentTab === 12 || currentTab === 15 ? 590 : (currentTab === 16 || currentTab === 17 ? 560 : (currentTab === 2 ? 560 : (currentTab === 1 ? 555 : 540))))))
+      ? (currentTab === 18 ? 680 : (currentTab === 14 ? 885 : (currentTab === 9 ? 620 : (currentTab === 12 || currentTab === 15 ? 590 : (currentTab === 16 || currentTab === 17 ? 560 : (currentTab === 2 ? 560 : (currentTab === 1 ? 555 : 540)))))))
       : (mode === "quick" && isPlaying && !alert && !chargingAlert && !bluetoothAlert && !cameraAlert && !microphoneAlert && !volumeAlert && !keyLockAlert && !usbAlert && !notificationAlert && !prayerAlert && !vikunjaAlert && !isUpdateBanner)
         ? nowPlayingWidth
         : (mode === "quick" || alert || chargingAlert || bluetoothAlert || cameraAlert || microphoneAlert || volumeAlert || keyLockAlert || usbAlert || notificationAlert || prayerAlert || vikunjaAlert || isUpdateBanner)
@@ -3531,7 +3556,7 @@ export default function Island() {
   const height = isAnyBanner
     ? 46
     : mode === "large"
-      ? (currentTab === 14 ? 278 : (currentTab === 9 ? 220 : (currentTab === 15 ? 185 : (currentTab === 16 || currentTab === 17 ? 175 : (currentTab === 12 ? 175 : (currentTab === 1 ? 162 : 145))))))
+      ? (currentTab === 18 ? 275 : (currentTab === 14 ? 278 : (currentTab === 9 ? 220 : (currentTab === 15 ? 185 : (currentTab === 16 || currentTab === 17 ? 175 : (currentTab === 12 ? 175 : (currentTab === 1 ? 162 : 145)))))))
       : 40;
 
   useEffect(() => {
@@ -7520,7 +7545,7 @@ export default function Island() {
 
             {/* Vikunja - Self-Hosted Project Management Tasks */}
             {currentTab === 18 && (
-              <ErrorBoundary tabName="AKKarya" onGoHome={() => setTabState([2, -1])}>
+              <ErrorBoundary tabName="AKKarya" onGoHome={() => setTabState([18, -1])}>
                 <VikunjaTasks accentColor="#1967d2" textColor={textColor} isLight={isLightTheme} />
               </ErrorBoundary>
             )}

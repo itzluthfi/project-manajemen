@@ -1,9 +1,36 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
-import { Check, RefreshCw, Settings, ExternalLink, Bell, BellOff, Volume2, VolumeX, Wifi, WifiOff } from "lucide-react";
+import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import {
+  Check,
+  RefreshCw,
+  Settings,
+  ExternalLink,
+  Bell,
+  BellOff,
+  Volume2,
+  VolumeX,
+  Wifi,
+  WifiOff,
+  Plus,
+  Users,
+  User,
+  Calendar,
+  Tag,
+  ChevronDown,
+  Layers,
+  Sparkles,
+  Filter,
+} from "lucide-react";
 
 export const DEFAULT_URL = "https://project-manajement.sir-l.web.id";
 const POLL_INTERVAL_MS = 15000;
-const SSE_RETRY_MS = 60000;
+const SSE_RETRY_MS = 45000;
+
+export const PRESET_PROFILES = [
+  { id: "luthfi", name: "Luthfi", username: "luthfi", pass: "Luthfi#2026!", role: "Lead IT Developer", avatar: "L", color: "#2563eb", userId: 5 },
+  { id: "rossy", name: "Rossy Wardhana", username: "rossy", pass: "Rossy#2026!", role: "Owner & Creative", avatar: "R", color: "#ec4899", userId: 6 },
+  { id: "admin", name: "Admin AKKarya", username: "admin", pass: "AKKarya@Admin2026!", role: "Super Administrator", avatar: "A", color: "#f59e0b", userId: 1 },
+  { id: "muse", name: "Agent Muse", username: "muse", pass: "MuseAgent#2026!", role: "Autonomous AI Agent", avatar: "🤖", color: "#8b5cf6", userId: 7 },
+];
 
 export function playTaskChime() {
   try {
@@ -39,7 +66,7 @@ export async function showBrowserTaskNotification(title, body) {
       new Notification(title, { body, silent: true });
     }
   } catch {
-    // ignore browser notification errors in restricted webviews
+    // ignore notification errors
   }
 }
 
@@ -143,9 +170,7 @@ export function subscribeVikunjaRealtime({
         if (closed) return;
         try {
           es.close();
-        } catch {
-          // ignore
-        }
+        } catch {}
         es = null;
         startPolling();
         if (!retryTimer) {
@@ -169,9 +194,7 @@ export function subscribeVikunjaRealtime({
     if (es) {
       try {
         es.close();
-      } catch {
-        // ignore
-      }
+      } catch {}
     }
   };
 }
@@ -182,15 +205,30 @@ export default function VikunjaTasks({
   isLight = true,
 }) {
   const [url, setUrl] = useState(() => localStorage.getItem("vikunja_url") || DEFAULT_URL);
+  const [activeProfileId, setActiveProfileId] = useState(() => localStorage.getItem("akkarya_active_profile") || "luthfi");
   const [token, setToken] = useState(() => localStorage.getItem("vikunja_token") || "");
+  
+  const [projects, setProjects] = useState([]);
+  const [teams, setTeams] = useState([]);
   const [tasks, setTasks] = useState([]);
+  
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [showSettings, setShowSettings] = useState(() => !localStorage.getItem("vikunja_token"));
+  const [selectedFilter, setSelectedFilter] = useState("all"); // "all", project id, or "teams"
+  const [filterOnlyMine, setFilterOnlyMine] = useState(false);
+  const [filterMemberUsername, setFilterMemberUsername] = useState(null);
+
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [connectionMode, setConnectionMode] = useState("connecting");
   const [liveToast, setLiveToast] = useState(null);
   const [soundEnabled, setSoundEnabled] = useState(() => localStorage.getItem("vikunja_sound_enabled") !== "false");
   const [browserNotifEnabled, setBrowserNotifEnabled] = useState(() => localStorage.getItem("vikunja_browser_notif") === "true");
+
+  // Inline Quick Add State
+  const [isAddingTask, setIsAddingTask] = useState(false);
+  const [newTaskTitle, setNewTaskTitle] = useState("");
+  const [newTaskProjectId, setNewTaskProjectId] = useState(7); // Default to Tim IT
 
   const taskSnapshotRef = useRef(null);
   const toastTimerRef = useRef(null);
@@ -199,10 +237,17 @@ export default function VikunjaTasks({
   soundEnabledRef.current = soundEnabled;
   browserNotifRef.current = browserNotifEnabled;
 
+  const currentProfile = useMemo(() => {
+    return PRESET_PROFILES.find((p) => p.id === activeProfileId) || PRESET_PROFILES[0];
+  }, [activeProfileId]);
+
+  // Color & Style tokens
   const surfaceBg = isLight ? "rgba(15, 23, 42, 0.04)" : "rgba(255, 255, 255, 0.06)";
-  const inputBg = isLight ? "#f1f5f9" : "rgba(255, 255, 255, 0.08)";
-  const borderCol = isLight ? "rgba(15, 23, 42, 0.14)" : "rgba(255, 255, 255, 0.15)";
-  const mutedText = isLight ? "rgba(15, 23, 42, 0.65)" : "rgba(255, 255, 255, 0.65)";
+  const surfaceHoverBg = isLight ? "rgba(15, 23, 42, 0.08)" : "rgba(255, 255, 255, 0.12)";
+  const cardBg = isLight ? "#ffffff" : "rgba(30, 41, 59, 0.7)";
+  const inputBg = isLight ? "#f8fafc" : "rgba(255, 255, 255, 0.08)";
+  const borderCol = isLight ? "rgba(15, 23, 42, 0.12)" : "rgba(255, 255, 255, 0.14)";
+  const mutedText = isLight ? "rgba(15, 23, 42, 0.6)" : "rgba(255, 255, 255, 0.6)";
   const errorColor = isLight ? "#dc2626" : "#f87171";
 
   const emitTaskNotification = useCallback((kind, task) => {
@@ -226,42 +271,125 @@ export default function VikunjaTasks({
     );
   }, []);
 
-  const fetchTasks = useCallback(async ({ silent = false } = {}) => {
-    if (!token) return;
+  // Login helper for quick profile switching
+  const loginProfile = useCallback(async (profile) => {
+    try {
+      setLoading(true);
+      setError(null);
+      const base = url.replace(/\/+$/, "");
+      const res = await fetch(`${base}/api/v1/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: profile.username, password: profile.pass }),
+      });
+      if (!res.ok) throw new Error("Gagal login dengan profile " + profile.name);
+      const data = await res.json();
+      if (data.token) {
+        setToken(data.token);
+        localStorage.setItem("vikunja_token", data.token);
+        localStorage.setItem("akkarya_active_profile", profile.id);
+        setActiveProfileId(profile.id);
+        setShowProfileMenu(false);
+        return data.token;
+      }
+    } catch (err) {
+      setError(err.message || "Gagal autentikasi profile");
+    } finally {
+      setLoading(false);
+    }
+    return null;
+  }, [url]);
+
+  // Master fetch: loads projects, teams, and tasks across all projects
+  const fetchAllData = useCallback(async ({ silent = false, overrideToken = null } = {}) => {
+    const activeTok = overrideToken || token;
+    if (!activeTok) {
+      // Auto login with default profile if no token
+      await loginProfile(currentProfile);
+      return;
+    }
     if (!silent) setLoading(true);
     setError(null);
+
+    const base = url.replace(/\/+$/, "");
+    const headers = { Authorization: `Bearer ${activeTok}` };
+
     try {
-      const base = url.replace(/\/+$/, "");
-      const res = await fetch(
-        `${base}/api/v1/tasks/all?sort_by=due_date&order_by=asc&filter_by=done&filter_value=false`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      const nextTasks = Array.isArray(data) ? data.slice(0, 12) : [];
+      // 1. Fetch Projects & Teams in parallel
+      const [projRes, teamRes] = await Promise.all([
+        fetch(`${base}/api/v1/projects`, { headers }),
+        fetch(`${base}/api/v1/teams`, { headers }),
+      ]);
+
+      let fetchedProjects = [];
+      if (projRes.ok) {
+        fetchedProjects = await projRes.json();
+        if (Array.isArray(fetchedProjects)) {
+          setProjects(fetchedProjects);
+        }
+      }
+
+      if (teamRes.ok) {
+        const fetchedTeams = await teamRes.json();
+        if (Array.isArray(fetchedTeams)) {
+          setTeams(fetchedTeams);
+        }
+      }
+
+      // 2. Fetch tasks for each project
+      const taskPromises = fetchedProjects.map(async (p) => {
+        try {
+          const tRes = await fetch(`${base}/api/v1/projects/${p.id}/tasks`, { headers });
+          if (!tRes.ok) return [];
+          const projectTasks = await tRes.json();
+          if (Array.isArray(projectTasks)) {
+            return projectTasks.map((t) => ({
+              ...t,
+              project_id: p.id,
+              project_title: p.title,
+            }));
+          }
+          return [];
+        } catch {
+          return [];
+        }
+      });
+
+      const taskArrays = await Promise.all(taskPromises);
+      const allTasks = taskArrays.flat();
 
       if (taskSnapshotRef.current !== null) {
-        const { nextMap, changes } = diffTasksSnapshot(taskSnapshotRef.current, nextTasks);
+        const { nextMap, changes } = diffTasksSnapshot(taskSnapshotRef.current, allTasks);
         taskSnapshotRef.current = nextMap;
         if (changes.length > 0) {
           emitTaskNotification(changes[0].kind, changes[0].task);
         }
       } else {
-        const { nextMap } = diffTasksSnapshot(null, nextTasks);
+        const { nextMap } = diffTasksSnapshot(null, allTasks);
         taskSnapshotRef.current = nextMap;
       }
 
-      setTasks(nextTasks);
+      setTasks(allTasks);
     } catch (err) {
-      setError(err.message || "Gagal memuat tugas");
+      setError(err.message || "Gagal memuat data AKKarya");
     } finally {
       if (!silent) setLoading(false);
     }
-  }, [url, token, emitTaskNotification]);
+  }, [url, token, currentProfile, loginProfile, emitTaskNotification]);
 
+  // Initial auto-login & data fetch
   useEffect(() => {
-    taskSnapshotRef.current = null;
-    fetchTasks();
+    if (!token) {
+      loginProfile(currentProfile).then((tok) => {
+        if (tok) fetchAllData({ overrideToken: tok });
+      });
+    } else {
+      fetchAllData();
+    }
+  }, []); // Run on mount
+
+  // SSE subscription & Realtime Sync
+  useEffect(() => {
     if (!token) return;
 
     const cleanup = subscribeVikunjaRealtime({
@@ -271,10 +399,10 @@ export default function VikunjaTasks({
         if (parsed?.task && (eventType?.includes("created") || parsed.eventName?.includes("created"))) {
           emitTaskNotification("new", parsed.task);
         }
-        fetchTasks({ silent: true });
+        fetchAllData({ silent: true });
       },
       onFallbackTick: () => {
-        fetchTasks({ silent: true });
+        fetchAllData({ silent: true });
       },
     });
 
@@ -282,28 +410,89 @@ export default function VikunjaTasks({
       cleanup();
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
-  }, [url, token, fetchTasks, emitTaskNotification]);
+  }, [url, token, fetchAllData, emitTaskNotification]);
 
-  const toggleDone = async (taskId) => {
+  // Toggle Task Completion (Done / Undone)
+  const toggleDone = async (task) => {
     try {
+      const nextDone = !task.done;
+      // Optimistic update
+      setTasks((prev) =>
+        prev.map((t) => (t.id === task.id ? { ...t, done: nextDone } : t))
+      );
+
       const base = url.replace(/\/+$/, "");
-      const res = await fetch(`${base}/api/v1/tasks/${taskId}`, {
+      const res = await fetch(`${base}/api/v1/tasks/${task.id}`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ done: true }),
+        body: JSON.stringify({ done: nextDone }),
       });
-      if (res.ok) {
-        setTasks((prev) => {
-          const updated = prev.filter((t) => t.id !== taskId);
-          if (taskSnapshotRef.current) taskSnapshotRef.current.delete(taskId);
-          return updated;
-        });
+
+      if (!res.ok) {
+        // revert on failure
+        setTasks((prev) =>
+          prev.map((t) => (t.id === task.id ? { ...t, done: !nextDone } : t))
+        );
       }
     } catch {
-      // ignore transient error
+      // revert on error
+      fetchAllData({ silent: true });
+    }
+  };
+
+  // Create New Task inside active project
+  const handleCreateTask = async (e) => {
+    e?.preventDefault();
+    const title = newTaskTitle.trim();
+    if (!title || !token) return;
+
+    try {
+      setLoading(true);
+      const base = url.replace(/\/+$/, "");
+      const targetProjId = newTaskProjectId || (projects[0]?.id ?? 7);
+
+      const res = await fetch(`${base}/api/v1/projects/${targetProjId}/tasks`, {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          title,
+          description: `Dibuat via AKKarya Notch oleh ${currentProfile.name}`,
+        }),
+      });
+
+      if (res.ok) {
+        setNewTaskTitle("");
+        setIsAddingTask(false);
+        playTaskChime();
+        await fetchAllData({ silent: true });
+      }
+    } catch (err) {
+      setError(err.message || "Gagal membuat tugas baru");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Profile switch handler
+  const handleSwitchProfile = async (profile) => {
+    const tok = await loginProfile(profile);
+    if (tok) {
+      await fetchAllData({ overrideToken: tok });
+    }
+  };
+
+  // Launch Full Web Dashboard
+  const openWebDashboard = () => {
+    if (window.electronAPI?.openExternal) {
+      window.electronAPI.openExternal(url);
+    } else {
+      window.open(url, "_blank");
     }
   };
 
@@ -320,92 +509,286 @@ export default function VikunjaTasks({
     if (next && typeof Notification !== "undefined" && Notification.permission === "default") {
       try {
         await Notification.requestPermission();
-      } catch {
-        // ignore
-      }
+      } catch {}
     }
     setBrowserNotifEnabled(next);
     localStorage.setItem("vikunja_browser_notif", next ? "true" : "false");
   };
 
-  const saveConfig = (e) => {
-    e.preventDefault();
-    const cleanedUrl = url.trim() || DEFAULT_URL;
-    setUrl(cleanedUrl);
-    localStorage.setItem("vikunja_url", cleanedUrl);
-    localStorage.setItem("vikunja_token", token.trim());
-    setShowSettings(false);
-    taskSnapshotRef.current = null;
-    fetchTasks();
+  // Filter tasks based on selected tab and filters
+  const filteredTasks = useMemo(() => {
+    return tasks.filter((t) => {
+      // Filter by project
+      if (selectedFilter !== "all" && selectedFilter !== "teams") {
+        if (t.project_id !== Number(selectedFilter)) return false;
+      }
+
+      // Filter by "Ditugaskan ke Saya"
+      if (filterOnlyMine) {
+        const isMine = t.assignees?.some(
+          (a) => a.username?.toLowerCase() === currentProfile.username.toLowerCase()
+        );
+        if (!isMine) return false;
+      }
+
+      // Filter by specific team member click
+      if (filterMemberUsername) {
+        const hasMember = t.assignees?.some(
+          (a) => a.username?.toLowerCase() === filterMemberUsername.toLowerCase()
+        );
+        if (!hasMember) return false;
+      }
+
+      return true;
+    });
+  }, [tasks, selectedFilter, filterOnlyMine, filterMemberUsername, currentProfile]);
+
+  // Project icon and badge helper
+  const getProjectMeta = (id, title) => {
+    const lower = (title || "").toLowerCase();
+    if (lower.includes("it")) return { icon: "💻", name: "Tim IT", color: "#2563eb", bg: "rgba(37, 99, 235, 0.12)" };
+    if (lower.includes("studio")) return { icon: "🎨", name: "AKStudio", color: "#ec4899", bg: "rgba(236, 72, 153, 0.12)" };
+    if (lower.includes("ai") || lower.includes("muse")) return { icon: "🤖", name: "AI Ops", color: "#8b5cf6", bg: "rgba(139, 92, 246, 0.12)" };
+    return { icon: "📁", name: title || "Project", color: "#64748b", bg: "rgba(100, 116, 139, 0.12)" };
+  };
+
+  // Label badge styling helper
+  const getLabelStyle = (lblTitle) => {
+    const lower = (lblTitle || "").toLowerCase();
+    if (lower.includes("urgent")) return { bg: "rgba(239, 68, 68, 0.14)", color: "#ef4444", icon: "🚨" };
+    if (lower.includes("development") || lower.includes("dev")) return { bg: "rgba(37, 99, 235, 0.14)", color: "#2563eb", icon: "🛠" };
+    if (lower.includes("konten")) return { bg: "rgba(16, 185, 129, 0.14)", color: "#10b981", icon: "🎬" };
+    if (lower.includes("ai")) return { bg: "rgba(139, 92, 246, 0.14)", color: "#8b5cf6", icon: "🤖" };
+    if (lower.includes("review")) return { bg: "rgba(6, 182, 212, 0.14)", color: "#06b6d4", icon: "👀" };
+    return { bg: "rgba(100, 116, 139, 0.14)", color: "#64748b", icon: "🏷" };
+  };
+
+  // Due date formatter
+  const formatDueDate = (due) => {
+    if (!due || due.startsWith("0001")) return null;
+    try {
+      const d = new Date(due);
+      if (isNaN(d.getTime())) return null;
+      return d.toLocaleDateString("id-ID", { day: "numeric", month: "short" });
+    } catch {
+      return null;
+    }
   };
 
   return (
-    <div style={{ padding: "8px 12px", color: textColor, fontSize: 12, height: "100%", width: "100%", minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minWidth: 0 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-          <span style={{ fontWeight: 600, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>AKKarya Tasks</span>
-          {token && (
-            <span
-              title={connectionMode === "live" ? "Real-time SSE aktif" : "Smart polling setiap 15 detik"}
+    <div
+      style={{
+        padding: "8px 12px",
+        color: textColor,
+        fontSize: 12,
+        height: "100%",
+        width: "100%",
+        boxSizing: "border-box",
+        display: "flex",
+        flexDirection: "column",
+        gap: 6,
+        userSelect: "none",
+        position: "relative",
+      }}
+    >
+      {/* Top Header Bar */}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 5,
+              fontWeight: 700,
+              fontSize: 13,
+              letterSpacing: "-0.01em",
+            }}
+          >
+            <span style={{ color: accentColor }}>AKKarya</span>
+            <span style={{ opacity: 0.85, fontWeight: 500 }}>Project Hub</span>
+          </div>
+
+          {/* SSE Live Status Indicator */}
+          <span
+            title={connectionMode === "live" ? "Real-time SSE aktif langsung dari server" : "Smart polling setiap 15 detik"}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 3,
+              fontSize: 9.5,
+              fontWeight: 600,
+              padding: "1.5px 6px",
+              borderRadius: 999,
+              background: connectionMode === "live" ? "rgba(34, 197, 94, 0.16)" : "rgba(245, 158, 11, 0.16)",
+              color: connectionMode === "live" ? "#16a34a" : "#d97706",
+            }}
+          >
+            {connectionMode === "live" ? <Wifi size={10} /> : <WifiOff size={10} />}
+            {connectionMode === "live" ? "Live" : "15s"}
+          </span>
+
+          {/* Active Profile Switcher Pill */}
+          <div style={{ position: "relative" }}>
+            <button
+              onClick={() => setShowProfileMenu((prev) => !prev)}
+              title="Ganti akun / profile tim"
               style={{
                 display: "inline-flex",
                 alignItems: "center",
-                gap: 3,
-                fontSize: 9.5,
-                fontWeight: 600,
-                padding: "1px 6px",
+                gap: 5,
+                padding: "2px 7px",
                 borderRadius: 999,
-                background: connectionMode === "live" ? "rgba(34, 197, 94, 0.16)" : "rgba(245, 158, 11, 0.16)",
-                color: connectionMode === "live" ? "#22c55e" : "#f59e0b",
-                flexShrink: 0,
+                border: `1px solid ${borderCol}`,
+                background: surfaceBg,
+                color: textColor,
+                fontSize: 11,
+                fontWeight: 600,
+                cursor: "pointer",
               }}
             >
-              {connectionMode === "live" ? <Wifi size={10} /> : <WifiOff size={10} />}
-              {connectionMode === "live" ? "Live" : "15s"}
-            </span>
-          )}
+              <span
+                style={{
+                  width: 15,
+                  height: 15,
+                  borderRadius: "50%",
+                  background: currentProfile.color,
+                  color: "#fff",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: 9,
+                  fontWeight: 700,
+                }}
+              >
+                {currentProfile.avatar}
+              </span>
+              <span>{currentProfile.name}</span>
+              <ChevronDown size={11} style={{ opacity: 0.6 }} />
+            </button>
+
+            {/* Profile Dropdown Menu */}
+            {showProfileMenu && (
+              <div
+                style={{
+                  position: "absolute",
+                  top: "calc(100% + 4px)",
+                  left: 0,
+                  zIndex: 100,
+                  background: isLight ? "#ffffff" : "#1e293b",
+                  border: `1px solid ${borderCol}`,
+                  borderRadius: 8,
+                  padding: 4,
+                  boxShadow: "0 8px 24px rgba(0,0,0,0.18)",
+                  minWidth: 175,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 2,
+                }}
+              >
+                <div style={{ padding: "4px 8px", fontSize: 10, fontWeight: 700, opacity: 0.5, textTransform: "uppercase" }}>
+                  Pilih Akun Tim AKKarya
+                </div>
+                {PRESET_PROFILES.map((p) => (
+                  <button
+                    key={p.id}
+                    onClick={() => handleSwitchProfile(p)}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                      padding: "5px 8px",
+                      borderRadius: 6,
+                      border: "none",
+                      background: p.id === activeProfileId ? surfaceHoverBg : "transparent",
+                      color: textColor,
+                      cursor: "pointer",
+                      textAlign: "left",
+                      fontSize: 11.5,
+                      width: "100%",
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: 18,
+                        height: 18,
+                        borderRadius: "50%",
+                        background: p.color,
+                        color: "#fff",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        fontSize: 10,
+                        fontWeight: 700,
+                        flexShrink: 0,
+                      }}
+                    >
+                      {p.avatar}
+                    </span>
+                    <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1 }}>
+                      <span style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {p.name}
+                      </span>
+                      <span style={{ fontSize: 9.5, opacity: 0.65 }}>{p.role}</span>
+                    </div>
+                    {p.id === activeProfileId && <Check size={12} color={accentColor} />}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
-        <div style={{ display: "flex", gap: 6, alignItems: "center", flexShrink: 0 }}>
+
+        {/* Right Action Icons & Web Launcher */}
+        <div style={{ display: "flex", gap: 5, alignItems: "center", flexShrink: 0 }}>
           <button
             onClick={toggleSound}
             title={soundEnabled ? "Matikan suara notifikasi" : "Aktifkan suara notifikasi"}
-            style={{ background: "transparent", border: "none", color: textColor, cursor: "pointer", opacity: soundEnabled ? 0.85 : 0.4, padding: 2, display: "flex" }}
+            style={{ background: "transparent", border: "none", color: textColor, cursor: "pointer", opacity: soundEnabled ? 0.85 : 0.4, padding: 3, display: "flex" }}
           >
             {soundEnabled ? <Volume2 size={13} /> : <VolumeX size={13} />}
           </button>
+
           <button
             onClick={toggleBrowserNotif}
             title={browserNotifEnabled ? "Matikan notifikasi sistem" : "Aktifkan notifikasi sistem"}
-            style={{ background: "transparent", border: "none", color: textColor, cursor: "pointer", opacity: browserNotifEnabled ? 0.85 : 0.4, padding: 2, display: "flex" }}
+            style={{ background: "transparent", border: "none", color: textColor, cursor: "pointer", opacity: browserNotifEnabled ? 0.85 : 0.4, padding: 3, display: "flex" }}
           >
             {browserNotifEnabled ? <Bell size={13} /> : <BellOff size={13} />}
           </button>
+
           <button
-            onClick={() => fetchTasks()}
-            title="Refresh"
-            style={{ background: "transparent", border: "none", color: textColor, cursor: "pointer", opacity: 0.75, padding: 2, display: "flex" }}
+            onClick={() => fetchAllData()}
+            title="Muat ulang data"
+            style={{ background: "transparent", border: "none", color: textColor, cursor: "pointer", opacity: 0.8, padding: 3, display: "flex" }}
           >
             <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
           </button>
-          <a
-            href={url}
-            target="_blank"
-            rel="noreferrer"
-            title="Buka AKKarya"
-            style={{ color: textColor, opacity: 0.75, display: "flex", padding: 2 }}
-          >
-            <ExternalLink size={13} />
-          </a>
+
+          {/* Full Web App Launcher Button */}
           <button
-            onClick={() => setShowSettings((s) => !s)}
-            title="Pengaturan"
-            style={{ background: "transparent", border: "none", color: textColor, cursor: "pointer", opacity: 0.75, padding: 2, display: "flex" }}
+            onClick={openWebDashboard}
+            title="Buka Kanban & Dashboard Penuh di Web Browser"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 4,
+              padding: "3px 8px",
+              borderRadius: 6,
+              background: accentColor,
+              color: "#ffffff",
+              border: "none",
+              fontSize: 10.5,
+              fontWeight: 600,
+              cursor: "pointer",
+            }}
           >
-            <Settings size={13} />
+            <ExternalLink size={11} />
+            <span>Web App</span>
           </button>
         </div>
       </div>
 
+      {/* Realtime Alert Toast inside Notch */}
       {liveToast && (
         <div
           style={{
@@ -413,9 +796,9 @@ export default function VikunjaTasks({
             alignItems: "center",
             justifyContent: "space-between",
             gap: 6,
-            padding: "4px 8px",
-            borderRadius: 999,
-            background: "rgba(25, 103, 210, 0.16)",
+            padding: "3px 8px",
+            borderRadius: 6,
+            background: "rgba(25, 103, 210, 0.15)",
             border: "1px solid rgba(25, 103, 210, 0.35)",
             fontSize: 10.5,
             fontWeight: 600,
@@ -423,7 +806,7 @@ export default function VikunjaTasks({
           }}
         >
           <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {liveToast.label}: {liveToast.title}
+            ✨ {liveToast.label}: {liveToast.title}
           </span>
           <button
             onClick={() => setLiveToast(null)}
@@ -434,72 +817,495 @@ export default function VikunjaTasks({
         </div>
       )}
 
-      {showSettings ? (
-        <form onSubmit={saveConfig} style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
-          <input
-            type="text"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            placeholder={DEFAULT_URL}
-            style={{ width: "100%", boxSizing: "border-box", padding: "6px 8px", borderRadius: 6, border: `1px solid ${borderCol}`, background: inputBg, color: textColor, fontSize: 12, outline: "none" }}
-          />
-          <input
-            type="password"
-            value={token}
-            onChange={(e) => setToken(e.target.value)}
-            placeholder="AKKarya API Token"
-            style={{ width: "100%", boxSizing: "border-box", padding: "6px 8px", borderRadius: 6, border: `1px solid ${borderCol}`, background: inputBg, color: textColor, fontSize: 12, outline: "none" }}
-          />
+      {/* Project & View Filter Tabs Bar */}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, overflowX: "auto" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
+          {/* Semua Filter */}
           <button
-            type="submit"
-            style={{ padding: "6px 10px", borderRadius: 6, border: "none", background: accentColor, color: "#ffffff", fontWeight: 600, cursor: "pointer", fontSize: 12 }}
+            onClick={() => { setSelectedFilter("all"); setFilterMemberUsername(null); }}
+            style={{
+              padding: "2.5px 8px",
+              borderRadius: 6,
+              border: `1px solid ${selectedFilter === "all" ? accentColor : "transparent"}`,
+              background: selectedFilter === "all" ? (isLight ? "rgba(25, 103, 210, 0.12)" : "rgba(25, 103, 210, 0.25)") : surfaceBg,
+              color: selectedFilter === "all" ? accentColor : textColor,
+              fontWeight: selectedFilter === "all" ? 700 : 500,
+              fontSize: 11,
+              cursor: "pointer",
+            }}
           >
-            Simpan
+            Semua ({tasks.length})
           </button>
-        </form>
-      ) : error ? (
-        <div style={{ color: errorColor, fontSize: 11, wordBreak: "break-word" }}>{error}</div>
-      ) : tasks.length === 0 ? (
-        <div style={{ color: mutedText, fontSize: 11 }}>Tidak ada tugas aktif.</div>
+
+          {/* Project Filters */}
+          {projects.map((p) => {
+            const meta = getProjectMeta(p.id, p.title);
+            const isSel = selectedFilter === p.id;
+            const projTaskCount = tasks.filter((t) => t.project_id === p.id).length;
+            return (
+              <button
+                key={p.id}
+                onClick={() => { setSelectedFilter(p.id); setFilterMemberUsername(null); }}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                  padding: "2.5px 7px",
+                  borderRadius: 6,
+                  border: `1px solid ${isSel ? meta.color : "transparent"}`,
+                  background: isSel ? meta.bg : surfaceBg,
+                  color: isSel ? meta.color : textColor,
+                  fontWeight: isSel ? 700 : 500,
+                  fontSize: 11,
+                  cursor: "pointer",
+                }}
+              >
+                <span>{meta.icon}</span>
+                <span>{meta.name}</span>
+                <span style={{ opacity: 0.65, fontSize: 10 }}>({projTaskCount})</span>
+              </button>
+            );
+          })}
+
+          {/* Teams View Filter */}
+          <button
+            onClick={() => setSelectedFilter("teams")}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 4,
+              padding: "2.5px 7px",
+              borderRadius: 6,
+              border: `1px solid ${selectedFilter === "teams" ? accentColor : "transparent"}`,
+              background: selectedFilter === "teams" ? (isLight ? "rgba(25, 103, 210, 0.12)" : "rgba(25, 103, 210, 0.25)") : surfaceBg,
+              color: selectedFilter === "teams" ? accentColor : textColor,
+              fontWeight: selectedFilter === "teams" ? 700 : 500,
+              fontSize: 11,
+              cursor: "pointer",
+            }}
+          >
+            <Users size={11} />
+            <span>Tim ({teams[0]?.members?.length || 4})</span>
+          </button>
+        </div>
+
+        {/* Right Toggle: Ditugaskan ke Saya */}
+        {selectedFilter !== "teams" && (
+          <button
+            onClick={() => setFilterOnlyMine((prev) => !prev)}
+            title="Hanya tampilkan tugas yang di-assign ke akun saat ini"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 4,
+              padding: "2px 7px",
+              borderRadius: 999,
+              border: `1px solid ${filterOnlyMine ? accentColor : borderCol}`,
+              background: filterOnlyMine ? (isLight ? "rgba(25, 103, 210, 0.14)" : "rgba(25, 103, 210, 0.28)") : "transparent",
+              color: filterOnlyMine ? accentColor : mutedText,
+              fontWeight: 600,
+              fontSize: 10,
+              cursor: "pointer",
+              flexShrink: 0,
+            }}
+          >
+            <Filter size={10} />
+            <span>Tugas Saya</span>
+          </button>
+        )}
+      </div>
+
+      {/* Main Content Area */}
+      {selectedFilter === "teams" ? (
+        /* Team Members & Assignment Hub */
+        <div style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", gap: 5 }}>
+          <div style={{ fontSize: 10.5, fontWeight: 600, opacity: 0.6, padding: "2px 2px" }}>
+            ANGGOTA TIM IT & AKSTUDIO — Klik anggota untuk memfilter tugasnya:
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 6 }}>
+            {(teams[0]?.members || [
+              { username: "luthfi", name: "Luthfi", admin: true },
+              { username: "rossy", name: "Rossy Wardhana", admin: false },
+              { username: "muse", name: "Agent Muse", admin: false },
+              { username: "admin", name: "Admin", admin: true },
+            ]).map((m) => {
+              const profileMeta = PRESET_PROFILES.find((p) => p.username === m.username) || {
+                name: m.name || m.username,
+                role: m.admin ? "Administrator" : "Team Member",
+                avatar: (m.name || m.username)[0]?.toUpperCase() || "U",
+                color: "#64748b",
+              };
+              const assignedCount = tasks.filter((t) =>
+                t.assignees?.some((a) => a.username?.toLowerCase() === m.username?.toLowerCase())
+              ).length;
+
+              return (
+                <div
+                  key={m.username}
+                  onClick={() => {
+                    setFilterMemberUsername(m.username);
+                    setSelectedFilter("all");
+                  }}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    padding: "7px 10px",
+                    borderRadius: 8,
+                    background: cardBg,
+                    border: `1px solid ${borderCol}`,
+                    cursor: "pointer",
+                    transition: "all 0.15s ease",
+                  }}
+                >
+                  <span
+                    style={{
+                      width: 26,
+                      height: 26,
+                      borderRadius: "50%",
+                      background: profileMeta.color,
+                      color: "#fff",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontSize: 12,
+                      fontWeight: 700,
+                      flexShrink: 0,
+                    }}
+                  >
+                    {profileMeta.avatar}
+                  </span>
+                  <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                      <span style={{ fontWeight: 600, fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {m.name || profileMeta.name}
+                      </span>
+                      {m.admin && (
+                        <span style={{ fontSize: 9, padding: "0 4px", borderRadius: 4, background: "rgba(245, 158, 11, 0.2)", color: "#d97706", fontWeight: 700 }}>
+                          Admin
+                        </span>
+                      )}
+                    </div>
+                    <span style={{ fontSize: 10, opacity: 0.65 }}>
+                      {profileMeta.role} • <b>{assignedCount}</b> tugas aktif
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 4, overflowY: "auto", flex: 1, minHeight: 0, minWidth: 0 }}>
-          {tasks.map((t) => (
+        /* Tasks List View */
+        <div style={{ display: "flex", flexDirection: "column", gap: 5, flex: 1, minHeight: 0 }}>
+          {/* Quick Inline Add Task Bar */}
+          <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+            {isAddingTask ? (
+              <form onSubmit={handleCreateTask} style={{ display: "flex", gap: 5, flex: 1, minWidth: 0 }}>
+                <input
+                  type="text"
+                  autoFocus
+                  value={newTaskTitle}
+                  onChange={(e) => setNewTaskTitle(e.target.value)}
+                  placeholder="Ketik judul tugas baru lalu tekan Enter..."
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    padding: "4px 8px",
+                    borderRadius: 6,
+                    border: `1px solid ${accentColor}`,
+                    background: inputBg,
+                    color: textColor,
+                    fontSize: 11.5,
+                    outline: "none",
+                  }}
+                />
+                <select
+                  value={newTaskProjectId}
+                  onChange={(e) => setNewTaskProjectId(Number(e.target.value))}
+                  style={{
+                    padding: "4px 6px",
+                    borderRadius: 6,
+                    border: `1px solid ${borderCol}`,
+                    background: inputBg,
+                    color: textColor,
+                    fontSize: 11,
+                    outline: "none",
+                  }}
+                >
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.title}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="submit"
+                  style={{
+                    padding: "4px 10px",
+                    borderRadius: 6,
+                    border: "none",
+                    background: accentColor,
+                    color: "#ffffff",
+                    fontSize: 11,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  Simpan
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsAddingTask(false)}
+                  style={{
+                    padding: "4px 8px",
+                    borderRadius: 6,
+                    border: `1px solid ${borderCol}`,
+                    background: "transparent",
+                    color: textColor,
+                    fontSize: 11,
+                    cursor: "pointer",
+                  }}
+                >
+                  Batal
+                </button>
+              </form>
+            ) : (
+              <button
+                onClick={() => setIsAddingTask(true)}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 5,
+                  padding: "3.5px 8px",
+                  borderRadius: 6,
+                  border: `1px dashed ${borderCol}`,
+                  background: surfaceBg,
+                  color: mutedText,
+                  fontSize: 11,
+                  cursor: "pointer",
+                  width: "100%",
+                }}
+              >
+                <Plus size={12} color={accentColor} />
+                <span>Tambah tugas baru...</span>
+              </button>
+            )}
+          </div>
+
+          {/* Active Filter Pill Notice (if filtering by member) */}
+          {filterMemberUsername && (
             <div
-              key={t.id}
               style={{
                 display: "flex",
                 alignItems: "center",
-                gap: 8,
-                padding: "5px 8px",
-                borderRadius: 6,
-                background: surfaceBg,
-                border: `1px solid ${borderCol}`,
-                minWidth: 0,
+                justifyContent: "space-between",
+                padding: "2px 8px",
+                borderRadius: 5,
+                background: "rgba(37, 99, 235, 0.1)",
+                color: "#2563eb",
+                fontSize: 10.5,
+                fontWeight: 600,
               }}
             >
+              <span>Memfilter tugas: @{filterMemberUsername}</span>
               <button
-                onClick={() => toggleDone(t.id)}
-                title="Selesai"
-                style={{
-                  width: 16,
-                  height: 16,
-                  borderRadius: 4,
-                  border: `1.5px solid ${accentColor}`,
-                  background: "transparent",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  cursor: "pointer",
-                  flexShrink: 0,
-                }}
+                onClick={() => setFilterMemberUsername(null)}
+                style={{ background: "transparent", border: "none", color: "inherit", cursor: "pointer", fontSize: 10 }}
               >
-                <Check size={10} color={accentColor} style={{ opacity: 0 }} />
+                Hapus filter ✕
               </button>
-              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, minWidth: 0 }}>
-                {t.title}
-              </span>
             </div>
-          ))}
+          )}
+
+          {/* Scrollable Task Cards */}
+          {filteredTasks.length === 0 ? (
+            <div
+              style={{
+                flex: 1,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                flexDirection: "column",
+                gap: 4,
+                color: mutedText,
+                fontSize: 11.5,
+              }}
+            >
+              <span>Tidak ada tugas aktif di filter ini.</span>
+              <span style={{ fontSize: 10, opacity: 0.7 }}>Klik "+ Tambah tugas baru" untuk mulai mencatat.</span>
+            </div>
+          ) : (
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: 4.5,
+                overflowY: "auto",
+                flex: 1,
+                minHeight: 0,
+                paddingRight: 2,
+              }}
+            >
+              {filteredTasks.map((t) => {
+                const meta = getProjectMeta(t.project_id, t.project_title);
+                const dueDateStr = formatDueDate(t.due_date);
+
+                return (
+                  <div
+                    key={t.id}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 7,
+                      padding: "6px 8px",
+                      borderRadius: 7,
+                      background: cardBg,
+                      border: `1px solid ${borderCol}`,
+                      minWidth: 0,
+                      opacity: t.done ? 0.55 : 1,
+                      transition: "all 0.12s ease",
+                    }}
+                  >
+                    {/* Checkbox */}
+                    <button
+                      onClick={() => toggleDone(t)}
+                      title={t.done ? "Tandai belum selesai" : "Tandai selesai"}
+                      style={{
+                        width: 17,
+                        height: 17,
+                        borderRadius: 4,
+                        border: `1.5px solid ${t.done ? "#16a34a" : accentColor}`,
+                        background: t.done ? "#16a34a" : "transparent",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        cursor: "pointer",
+                        flexShrink: 0,
+                        padding: 0,
+                      }}
+                    >
+                      {t.done && <Check size={11} color="#ffffff" strokeWidth={3} />}
+                    </button>
+
+                    {/* Task Title */}
+                    <span
+                      style={{
+                        fontWeight: 500,
+                        fontSize: 11.5,
+                        textDecoration: t.done ? "line-through" : "none",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                        flex: 1,
+                        minWidth: 0,
+                      }}
+                    >
+                      {t.title}
+                    </span>
+
+                    {/* Project Tag */}
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 3,
+                        fontSize: 9.5,
+                        fontWeight: 600,
+                        padding: "1px 5px",
+                        borderRadius: 4,
+                        background: meta.bg,
+                        color: meta.color,
+                        flexShrink: 0,
+                      }}
+                    >
+                      <span>{meta.icon}</span>
+                      <span>{meta.name}</span>
+                    </span>
+
+                    {/* Labels Badges */}
+                    {t.labels && t.labels.length > 0 && (
+                      <div style={{ display: "flex", gap: 3, flexShrink: 0 }}>
+                        {t.labels.slice(0, 2).map((lbl) => {
+                          const s = getLabelStyle(lbl.title);
+                          return (
+                            <span
+                              key={lbl.id}
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 2,
+                                fontSize: 9,
+                                fontWeight: 600,
+                                padding: "1px 4.5px",
+                                borderRadius: 4,
+                                background: s.bg,
+                                color: s.color,
+                              }}
+                            >
+                              <span>{s.icon}</span>
+                              <span>{lbl.title}</span>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* Assignee Badge */}
+                    {t.assignees && t.assignees.length > 0 ? (
+                      <span
+                        title={`Ditugaskan ke: ${t.assignees.map((a) => a.name || a.username).join(", ")}`}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 3,
+                          fontSize: 9.5,
+                          fontWeight: 600,
+                          padding: "1px 5px",
+                          borderRadius: 999,
+                          background: surfaceBg,
+                          color: textColor,
+                          flexShrink: 0,
+                        }}
+                      >
+                        <User size={10} color={accentColor} />
+                        <span>{t.assignees[0].name || t.assignees[0].username}</span>
+                      </span>
+                    ) : (
+                      <span
+                        style={{
+                          fontSize: 9,
+                          opacity: 0.45,
+                          padding: "1px 4px",
+                          flexShrink: 0,
+                        }}
+                      >
+                        Unassigned
+                      </span>
+                    )}
+
+                    {/* Due Date */}
+                    {dueDateStr && (
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 2.5,
+                          fontSize: 9,
+                          fontWeight: 500,
+                          color: mutedText,
+                          flexShrink: 0,
+                        }}
+                      >
+                        <Calendar size={9.5} />
+                        <span>{dueDateStr}</span>
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
     </div>
