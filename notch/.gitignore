@@ -1,0 +1,50 @@
+# The Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+out/
+*.local
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+release-artifacts/
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*.pdb
+# Tauri / Rust / Web App build outputs
+src-tauri/target/
+src-tauri/gen/
+web app/dist/
+web app/node_modules/
+promo-video/
+.claude/
+.agents/
+
+# Runtime local stores & test caches
+app-cache.json
+favorites.json
+notes.json
+notes.json.bak
+workspaces.json
+draft-recovery.json
+qp_window_manager.ps1
+store-assets/

@@ -1,0 +1,6 @@
+node_modules/
+dist/
+notch/src-tauri/target/
+server/db/
+server/files/
+.env

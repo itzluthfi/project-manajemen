@@ -1,0 +1,46 @@
+{
+  "version": "6.1.1",
+  "name": "Quick Pill 6.1.1",
+  "releaseDate": "2026-11-16",
+  "mandatory": false,
+  "minSupportedVersion": "4.0.0",
+  "storeProductId": "9N371MQB4BS7",
+  "msStoreUrl": "https://apps.microsoft.com/detail/9N371MQB4BS7?mode=direct",
+  "changelog": [
+    "Compact Overlay, Lower Memory & Instant Visibility: Fixed Windows overlay opacity initialization for immediate Store/setup visibility, eliminated hover resize/redraw glitching, and trimmed idle WebView2 footprint.",
+    "Single-Instance & Ctrl+Hover Click-Through: Enforced single-instance locking and fixed OS-level Ctrl+Hover click-through (instant fade/passthrough even when unfocused, clean release restoration, and text-input protection).",
+    "Media Control & Scrubber Fixes: Fixed Windows SMTC command checks with Play/Pause + media-key fallbacks, clamped seek bounds, prevented missing thumbnail caching, and added smooth drag scrubbing.",
+    "Cross-Platform Linux & Microsoft Store MSIX: Rebuilt Windows NSIS Setup, Dual-Mode MSIX (6.1.1.0 / 9N371MQB4BS7), and Linux VM bundling pipeline (.AppImage, .deb, .rpm)."
+  ],
+  "platforms": {
+    "ms-store": {
+      "url": "https://apps.microsoft.com/detail/9N371MQB4BS7?mode=direct",
+      "productId": "9N371MQB4BS7",
+      "installerType": "msix"
+    },
+    "win32-x64": {
+      "url": "https://pub-ec47b1fa4cbf4c5ba82408a738fb69d3.r2.dev/QuickPill-Windows-v6.1.1-Setup.exe",
+      "sha256": "606dfa5df49ab351bd01fb55109804d6a1e8696a972ad4fcccaa50177a665c9f",
+      "size": 4264420,
+      "installerType": "nsis"
+    },
+    "linux-x64": {
+      "url": "https://pub-ec47b1fa4cbf4c5ba82408a738fb69d3.r2.dev/QuickPill-Linux-v6.1.1.AppImage",
+      "sha256": "863a243d2f57d08db5f77cd71ea9a2ac5c23d22892eb84d4bba43cb521ea315d",
+      "size": 92695032,
+      "installerType": "appimage"
+    },
+    "linux-deb": {
+      "url": "https://pub-ec47b1fa4cbf4c5ba82408a738fb69d3.r2.dev/QuickPill-Linux-v6.1.1.deb",
+      "sha256": "569f785af8267e5226431c8cbac4c197d45d6d92d1e16c30f3e67350f16f09d8",
+      "size": 7588254,
+      "installerType": "deb"
+    },
+    "linux-rpm": {
+      "url": "https://pub-ec47b1fa4cbf4c5ba82408a738fb69d3.r2.dev/QuickPill-Linux-v6.1.1.rpm",
+      "sha256": "9edaf716c10fdf55b0291f8647943b0d9af369fabad1884d537b09b83c634c10",
+      "size": 7595546,
+      "installerType": "rpm"
+    }
+  }
+}

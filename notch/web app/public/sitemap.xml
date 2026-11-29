@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+  <url>
+    <loc>https://quickpill.neosparkx.com/</loc>
+    <lastmod>2026-11-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://quickpill.neosparkx.com/large-mode.png</image:loc>
+      <image:title>Quick Pill Dynamic Island Large Mode Dashboard on Windows 10 and 11</image:title>
+      <image:caption>Interactive Dynamic Island dashboard with multi-tab widgets for Windows 10 &amp; 11.</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://quickpill.neosparkx.com/quick-mode.jpg</image:loc>
+      <image:title>Quick Pill Quick Mode Hover Preview</image:title>
+      <image:caption>Hover preview displaying clock, live weather, battery status, and media playback info.</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://quickpill.neosparkx.com/still-mode.jpg</image:loc>
+      <image:title>Quick Pill Still Mode Minimal Screen Capsule</image:title>
+      <image:caption>Minimalist semicircular capsule resting seamlessly at the top of the desktop screen.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://quickpill.neosparkx.com/#/thank-you</loc>
+    <lastmod>2026-11-13</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://quickpill.neosparkx.com/smartscreen-step1.png</image:loc>
+      <image:title>Windows SmartScreen More Info Step 1</image:title>
+      <image:caption>Click More info on Windows Defender SmartScreen protected your PC prompt</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://quickpill.neosparkx.com/smartscreen-step2.jpg</image:loc>
+      <image:title>Windows SmartScreen Run Anyway Step 2</image:title>
+      <image:caption>Click Run anyway to launch Quick Pill installer</image:caption>
+    </image:image>
+  </url>
+</urlset>

@@ -1,0 +1,41 @@
+{
+  "name": "quick-pill",
+  "productName": "Quick Pill",
+  "version": "6.1.1",
+  "description": "A Dynamic Island for Windows & Linux",
+  "scripts": {
+    "dev": "tauri dev",
+    "start": "tauri dev",
+    "build": "tauri build",
+    "build:frontend": "vite build",
+    "build:windows": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows.ps1",
+    "build:linux": "bash scripts/build-linux.sh",
+    "build:msix": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-msix.ps1",
+    "tauri": "tauri",
+    "test": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "generate-manifest": "node scripts/generate-manifest.js"
+  },
+  "keywords": [],
+  "author": {
+    "name": "Abrar Nabil",
+    "email": "abrar@neosparkx.com"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.12.4",
+    "vite": "^5.4.19"
+  },
+  "dependencies": {
+    "@elevenlabs/elevenlabs-js": "^2.78.0",
+    "@tauri-apps/api": "^2.12.4",
+    "@vitejs/plugin-react": "^4.5.2",
+    "framer-motion": "^12.34.0",
+    "lucide-react": "^0.575.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-markdown": "^10.1.0"
+  },
+  "allowScripts": {
+    "esbuild@0.21.5": true
+  }
+}
