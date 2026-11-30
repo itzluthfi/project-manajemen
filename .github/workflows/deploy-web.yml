@@ -5,7 +5,7 @@ on:
     branches:
       - main
     paths:
-      - "server/**"
+      - "core-app/**"
       - ".github/workflows/deploy-web.yml"
   workflow_dispatch:
 
@@ -15,42 +15,20 @@ concurrency:
 
 jobs:
   validate:
-    name: Validate Compose & Realtime Bridge
+    name: Validate AKKarya Core App
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-
-      - name: Validate docker-compose.yml
-        env:
-          POSTGRES_PASSWORD: ci-dummy
-          VIKUNJA_JWT_SECRET: ci-dummy
+      - name: Check core files exist
         run: |
-          if [ ! -f server/docker-compose.yml ]; then
-            echo "::error::Missing server/docker-compose.yml"
-            exit 1
-          fi
-          docker compose -f server/docker-compose.yml config -q
-
-      - name: Validate realtime-bridge syntax
-        run: |
-          if [ -d server/realtime-bridge ]; then
-            if [ -f server/realtime-bridge/package.json ]; then
-              node -e "JSON.parse(require('fs').readFileSync('server/realtime-bridge/package.json', 'utf8'))"
-            fi
-            find server/realtime-bridge -maxdepth 3 -type f \( -name "*.js" -o -name "*.mjs" -o -name "*.cjs" \) ! -path "*/node_modules/*" -print0 | \
-              xargs -0 -r -n1 node --check
-          else
-            echo "server/realtime-bridge directory not found, skipping JS syntax check."
-          fi
+          test -f core-app/Dockerfile.kaneo
+          test -f core-app/package.json
+          test -f core-app/apps/web/index.html
 
   deploy:
-    name: Deploy to VPS
+    name: Deploy AKKarya Core to VPS
     needs: validate
     runs-on: ubuntu-latest
     environment: production
@@ -69,62 +47,18 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
 
-      - name: Sync server stack to VPS
+      - name: Sync core-app to VPS & Rebuild
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
         run: |
-          ssh -i ~/.ssh/deploy_key -o BatchMode=yes "${VPS_USER}@${VPS_HOST}" "mkdir -p /var/www/project-manajement"
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes "${VPS_USER}@${VPS_HOST}" "mkdir -p /var/www/akkarya-core"
           rsync -az --delete \
             --exclude='.env' \
-            --exclude='db/' \
-            --exclude='files/' \
-            --exclude='pgdata/' \
-            --exclude='postgres_data/' \
-            --exclude='redis_data/' \
+            --exclude='compose.akkarya.yml' \
+            --exclude='backups/' \
+            --exclude='backup-db.sh' \
             --exclude='node_modules/' \
-            -e "ssh -i ~/.ssh/deploy_key -o BatchMode=yes" \
-            server/ "${VPS_USER}@${VPS_HOST}:/var/www/project-manajement/"
-
-      - name: Pull, build, and start containers
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-        run: |
-          ssh -i ~/.ssh/deploy_key -o BatchMode=yes "${VPS_USER}@${VPS_HOST}" bash -s <<'EOF'
-            set -euo pipefail
-            cd /var/www/project-manajement
-            docker compose pull --ignore-buildable
-            docker compose build --pull
-            docker compose up -d --remove-orphans
-          EOF
-
-      - name: Run deployment healthcheck
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-        run: |
-          ssh -i ~/.ssh/deploy_key -o BatchMode=yes "${VPS_USER}@${VPS_HOST}" bash -s <<'EOF'
-            set -euo pipefail
-            cd /var/www/project-manajement
-            docker compose ps
-
-            for i in $(seq 1 24); do
-              if curl -fsS http://127.0.0.1:3456/api/v1/info >/dev/null; then
-                echo "Vikunja API is healthy."
-                break
-              fi
-              if [ "$i" -eq 24 ]; then
-                echo "Vikunja API failed healthcheck after 120s."
-                docker compose logs --tail=50
-                exit 1
-              fi
-              sleep 5
-            done
-
-            if docker compose config --services | grep -qx "realtime-bridge"; then
-              curl -fsS http://127.0.0.1:3457/health >/dev/null || echo "Note: realtime-bridge /health check skipped or on internal network"
-            fi
-          EOF
-          curl -fsS https://project-manajement.sir-l.web.id/api/v1/info >/dev/null
-          echo "Public HTTPS endpoint https://project-manajement.sir-l.web.id/api/v1/info is healthy."
+            core-app/ "${VPS_USER}@${VPS_HOST}:/var/www/akkarya-core/"
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes "${VPS_USER}@${VPS_HOST}" \
+            "find /var/www/akkarya-core/deploy /var/www/akkarya-core/apps/web -maxdepth 2 -type f \( -name '*.sh' -o -name '*.awk' -o -name '*.conf' \) -exec sed -i 's/\r\$//' {} + && cd /var/www/akkarya-core && docker compose -f compose.akkarya.yml up -d --build && docker builder prune -f --filter 'until=24h' && sleep 8 && curl -fsS http://127.0.0.1:5173/api/health"

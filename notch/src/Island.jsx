@@ -2938,23 +2938,40 @@ export default function Island() {
   const currentTab = currentTabId;
   const totalTabs = visibleTabs.length;
 
-  // Background Vikunja SSE + 15s polling when Vikunja tab is not mounted
+  // Background AKKarya 15s polling when AKKarya tab is not mounted
   useEffect(() => {
     if (currentTab === 18) return;
-    const token = localStorage.getItem("vikunja_token") || "";
+    const token = localStorage.getItem("akkarya_token") || "";
     if (!token) return;
-    const base = (localStorage.getItem("vikunja_url") || VIKUNJA_DEFAULT_URL).replace(/\/+$/, "");
+    const base = (localStorage.getItem("akkarya_url") || VIKUNJA_DEFAULT_URL).replace(/\/+$/, "");
     let snapshot = null;
 
     const pollTasks = async () => {
       try {
-        const res = await fetch(
-          `${base}/api/v1/tasks/all?sort_by=due_date&order_by=asc&filter_by=done&filter_value=false`,
-          { headers: { Authorization: `Bearer ${token}` } }
+        const headers = { Authorization: `Bearer ${token}` };
+        const wsRes = await fetch(`${base}/api/auth/organization/list`, { headers });
+        if (!wsRes.ok) return;
+        const wsList = await wsRes.json();
+        const wsId = Array.isArray(wsList) && wsList[0]?.id;
+        if (!wsId) return;
+        const pRes = await fetch(`${base}/api/project?workspaceId=${wsId}`, { headers });
+        if (!pRes.ok) return;
+        const projs = await pRes.json();
+        const arrays = await Promise.all(
+          (Array.isArray(projs) ? projs : []).map(async (p) => {
+            try {
+              const r = await fetch(`${base}/api/task/tasks/${p.id}`, { headers });
+              if (!r.ok) return [];
+              const j = await r.json();
+              return (j?.data?.columns || []).flatMap((c) => c.tasks || []);
+            } catch {
+              return [];
+            }
+          })
         );
-        if (!res.ok) return;
-        const data = await res.json();
-        const nextTasks = Array.isArray(data) ? data.slice(0, 12) : [];
+        const nextTasks = arrays.flat();
+        const activeCount = nextTasks.filter((t) => t.status !== "done").length;
+        setAkkaryaTaskCount(activeCount);
         const { nextMap, changes } = diffTasksSnapshot(snapshot, nextTasks);
         if (snapshot !== null && changes.length > 0) {
           const first = changes[0];
