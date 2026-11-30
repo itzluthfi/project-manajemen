@@ -684,6 +684,30 @@ export function registerTools(
   );
 
   registerTool(
+    "invite_workspace_member",
+    {
+      description:
+        "Invite a user by email to join a workspace with a given role (member or admin).",
+      inputSchema: z.object({
+        workspaceId: nonEmptyString,
+        email: nonEmptyString,
+        role: z.enum(["member", "admin"]).default("member"),
+      }),
+    },
+    async (args) =>
+      run(() =>
+        client.json("/api/auth/organization/invite-member", {
+          method: "POST",
+          body: JSON.stringify({
+            organizationId: args.workspaceId,
+            email: args.email,
+            role: args.role,
+          }),
+        }),
+      ),
+  );
+
+  registerTool(
     "search",
     {
       ...readOnly,
