@@ -161,7 +161,19 @@ const isEmailOtpSignInDisabled =
 const apiUrl = process.env.KANEO_API_URL || "http://localhost:1337";
 const clientUrl = process.env.KANEO_CLIENT_URL || "http://localhost:5173";
 
-const trustedOrigins = [clientUrl];
+const desktopOrigins = [
+  "tauri://localhost",
+  "http://tauri.localhost",
+  "https://tauri.localhost",
+];
+const extraCorsOrigins = (process.env.CORS_ORIGINS ?? "")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+const trustedOrigins = Array.from(
+  new Set([clientUrl, ...desktopOrigins, ...extraCorsOrigins]),
+);
 try {
   const apiOrigin = new URL(apiUrl);
   const apiOriginString = `${apiOrigin.protocol}//${apiOrigin.host}`;

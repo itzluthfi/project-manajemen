@@ -104,14 +104,21 @@ export function createApp() {
   nodeWs.wss.options.maxPayload = MAX_WEBSOCKET_MESSAGE_BYTES;
   nodeWs.wss.options.perMessageDeflate = false;
   const { upgradeWebSocket, injectWebSocket } = nodeWs;
-  const corsOriginSource = [
-    process.env.CORS_ORIGINS,
-    process.env.KANEO_CLIENT_URL,
-  ].find((value) => value?.trim());
-  const corsOrigins = corsOriginSource
-    ?.split(",")
+  const desktopOrigins = [
+    "tauri://localhost",
+    "http://tauri.localhost",
+    "https://tauri.localhost",
+  ];
+  const configuredOrigins = [
+    ...(process.env.CORS_ORIGINS ?? "").split(","),
+    ...(process.env.KANEO_CLIENT_URL ?? "").split(","),
+  ]
     .map((origin) => origin.trim())
     .filter(Boolean);
+  const corsOrigins =
+    configuredOrigins.length > 0
+      ? Array.from(new Set([...configuredOrigins, ...desktopOrigins]))
+      : undefined;
 
   const reflectUnconfiguredOrigins = process.env.NODE_ENV !== "production";
 

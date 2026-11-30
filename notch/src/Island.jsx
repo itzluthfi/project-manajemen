@@ -10949,6 +10949,47 @@ export default function Island() {
             </button>
 
             <button
+              onClick={(e) => {
+                e.stopPropagation();
+                if (mouseLeaveTimer.current) {
+                  clearTimeout(mouseLeaveTimer.current);
+                  mouseLeaveTimer.current = null;
+                }
+                const activeEl = document.activeElement;
+                if (activeEl && typeof activeEl.blur === "function") {
+                  activeEl.blur();
+                }
+                setIsPinnedOpen(false);
+                setHoverState(false);
+                updateMouseIgnore(true, true, false);
+                if (standbyBorderEnabled) {
+                  setMode("quick");
+                } else if (largeStandbyEnabled) {
+                  setMode("large");
+                } else {
+                  setMode("still");
+                }
+              }}
+              title="Tutup Notch"
+              style={{
+                background: "rgba(239, 68, 68, 0.12)",
+                border: "1px solid rgba(239, 68, 68, 0.25)",
+                color: "#ef4444",
+                cursor: "pointer",
+                padding: "2px 6px",
+                display: "flex",
+                alignItems: "center",
+                gap: 3,
+                borderRadius: 999,
+                fontSize: 10,
+                fontWeight: 600,
+              }}
+            >
+              <X size={11} />
+              <span>Tutup</span>
+            </button>
+
+            <button
               onClick={() => moveTab(1)}
               title="Halaman berikutnya"
               style={{
