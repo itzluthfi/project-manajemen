@@ -1022,18 +1022,23 @@ export default function VikunjaTasks({
                 type="submit"
                 disabled={loading}
                 style={{
-                  padding: "6px 16px",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 5,
+                  padding: "6px 14px",
                   borderRadius: 6,
                   border: "none",
                   background: accentColor,
                   color: "#ffffff",
                   fontSize: 11.5,
                   fontWeight: 600,
-                  cursor: "pointer",
+                  cursor: loading ? "wait" : "pointer",
+                  opacity: loading ? 0.75 : 1,
                   flexShrink: 0,
                 }}
               >
-                {loading ? "..." : "Masuk"}
+                {loading && <RefreshCw size={11} className="animate-spin" />}
+                <span>{loading ? "Memproses..." : "Masuk"}</span>
               </button>
             </div>
           </form>

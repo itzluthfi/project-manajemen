@@ -3550,7 +3550,98 @@ export default function Island() {
   };
 
   const isPlaying = spotifyTrack?.state === 'playing';
-  const nowPlayingWidth = isHovered ? 135 : 110;
+  const [trackLyrics, setTrackLyrics] = useState({ key: '', lines: [], synced: false, loading: false });
+
+  useEffect(() => {
+    const rawTitle = (spotifyTrack?.name || '').trim();
+    const rawArtist = (spotifyTrack?.artist || '').trim();
+    if (!rawTitle) {
+      setTrackLyrics({ key: '', lines: [], synced: false, loading: false });
+      return;
+    }
+    const trackKey = `${rawTitle}:::${rawArtist}`;
+    if (trackLyrics.key === trackKey) return;
+
+    let cancelled = false;
+    setTrackLyrics({ key: trackKey, lines: [], synced: false, loading: true });
+
+    const cleanTitle = rawTitle
+      .replace(/\s*[-|]\s*YouTube.*$/i, '')
+      .replace(/[\(\[].*?(official|video|audio|lyric|mv|hd|4k|live|clip|visualizer).*?[\)\]]/gi, '')
+      .replace(/\s+(feat\.|ft\.|with)\s+.*/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    const cleanArtist = rawArtist
+      .replace(/\s*[-–]\s*Topic$/i, '')
+      .replace(/\s*VEVO$/i, '')
+      .trim();
+
+    const query = cleanArtist && !cleanTitle.toLowerCase().includes(cleanArtist.toLowerCase())
+      ? `${cleanArtist} ${cleanTitle}`
+      : cleanTitle;
+
+    fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(query)}`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((results) => {
+        if (cancelled) return;
+        const best = Array.isArray(results)
+          ? (results.find((x) => x.syncedLyrics) || results.find((x) => x.plainLyrics) || null)
+          : null;
+
+        if (!best) {
+          setTrackLyrics({ key: trackKey, lines: [], synced: false, loading: false });
+          return;
+        }
+
+        if (best.syncedLyrics) {
+          const parsed = best.syncedLyrics
+            .split(/\r?\n/)
+            .map((line) => {
+              const m = line.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/);
+              if (!m) return null;
+              const sec = parseInt(m[1], 10) * 60 + parseFloat(m[2]);
+              return { time: sec, text: m[3].trim() };
+            })
+            .filter((x) => x && x.text.length > 0);
+          setTrackLyrics({ key: trackKey, lines: parsed, synced: true, loading: false });
+        } else if (best.plainLyrics) {
+          const parsed = best.plainLyrics
+            .split(/\r?\n/)
+            .map((t) => t.trim())
+            .filter(Boolean)
+            .map((text) => ({ time: null, text }));
+          setTrackLyrics({ key: trackKey, lines: parsed, synced: false, loading: false });
+        } else {
+          setTrackLyrics({ key: trackKey, lines: [], synced: false, loading: false });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setTrackLyrics({ key: trackKey, lines: [], synced: false, loading: false });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [spotifyTrack?.name, spotifyTrack?.artist]);
+
+  const activeLyricIndex = useMemo(() => {
+    if (!trackLyrics.synced || trackLyrics.lines.length === 0) return -1;
+    const pos = Number(spotifyTrack?.position || 0);
+    let idx = -1;
+    for (let i = 0; i < trackLyrics.lines.length; i++) {
+      if (trackLyrics.lines[i].time <= pos + 0.4) {
+        idx = i;
+      } else {
+        break;
+      }
+    }
+    return idx;
+  }, [trackLyrics, spotifyTrack?.position]);
+
+  const activeLyricText = activeLyricIndex >= 0 ? trackLyrics.lines[activeLyricIndex]?.text : '';
+
+  const nowPlayingWidth = isHovered ? 290 : 250;
   const isNotificationBanner = Boolean(notificationAlert && mode !== "large");
   const isPrayerBanner = Boolean(prayerAlert && mode !== "large");
   const isVikunjaBanner = Boolean(vikunjaAlert && mode !== "large");
@@ -3563,7 +3654,7 @@ export default function Island() {
   const width = isAnyBanner
     ? ((isPrayerBanner || isVikunjaBanner || isUpdateBanner) ? 320 : 300)
     : mode === "large"
-      ? (currentTab === 18 ? 680 : (currentTab === 14 ? 885 : (currentTab === 9 ? 620 : (currentTab === 12 || currentTab === 15 ? 590 : (currentTab === 16 || currentTab === 17 ? 560 : (currentTab === 2 ? 560 : (currentTab === 1 ? 555 : 540)))))))
+      ? (currentTab === 18 ? 680 : (currentTab === 3 ? 640 : (currentTab === 14 ? 885 : (currentTab === 9 ? 620 : (currentTab === 12 || currentTab === 15 ? 590 : (currentTab === 16 || currentTab === 17 ? 560 : (currentTab === 2 ? 560 : (currentTab === 1 ? 555 : 540))))))))
       : (mode === "quick" && isPlaying && !alert && !chargingAlert && !bluetoothAlert && !cameraAlert && !microphoneAlert && !volumeAlert && !keyLockAlert && !usbAlert && !notificationAlert && !prayerAlert && !vikunjaAlert && !isUpdateBanner)
         ? nowPlayingWidth
         : (mode === "quick" || alert || chargingAlert || bluetoothAlert || cameraAlert || microphoneAlert || volumeAlert || keyLockAlert || usbAlert || notificationAlert || prayerAlert || vikunjaAlert || isUpdateBanner)
@@ -3574,7 +3665,7 @@ export default function Island() {
   const height = isAnyBanner
     ? 46
     : mode === "large"
-      ? (currentTab === 18 ? 300 : (currentTab === 14 ? 305 : (currentTab === 9 ? 248 : (currentTab === 15 ? 212 : (currentTab === 16 || currentTab === 17 ? 202 : (currentTab === 12 ? 202 : (currentTab === 1 ? 188 : 172)))))))
+      ? (currentTab === 18 ? 300 : (currentTab === 3 ? 235 : (currentTab === 14 ? 305 : (currentTab === 9 ? 248 : (currentTab === 15 ? 212 : (currentTab === 16 || currentTab === 17 ? 202 : (currentTab === 12 ? 202 : (currentTab === 1 ? 188 : 172))))))))
       : 40;
 
   useEffect(() => {
@@ -6078,6 +6169,51 @@ export default function Island() {
                     <Music size={14} color={textColor} />
                   </div>
                 )}
+                {/* Song Title & Live Lyric in Mini Pill */}
+                <div
+                  onClick={() => {
+                    setMode("large");
+                    setTabState([3, 1]);
+                  }}
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'center',
+                    paddingLeft: 7,
+                    paddingRight: 4,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 700,
+                      color: textColor,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      lineHeight: 1.15,
+                    }}
+                  >
+                    {spotifyTrack?.name || 'Playing Media'}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: 9.5,
+                      fontWeight: 500,
+                      color: activeLyricText ? '#1db954' : textColor,
+                      opacity: activeLyricText ? 0.95 : 0.65,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      lineHeight: 1.15,
+                    }}
+                  >
+                    {activeLyricText || spotifyTrack?.artist || cleanAppName(spotifyTrack?.source) || 'Music'}
+                  </span>
+                </div>
                 <div style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -6085,7 +6221,7 @@ export default function Island() {
                   gap: 3,
                   paddingRight: 6,
                   height: 18,
-                  flex: 1
+                  flexShrink: 0
                 }}>
                   {[0.4, 0.9, 0.55, 0.8].map((delay, i) => (
                     <motion.span
@@ -7888,6 +8024,75 @@ export default function Island() {
                                   <SkipForwardIcon size={14} color="#ffffff" fill="#ffffff" />
                                 </motion.button>
                               </div>
+                            </div>
+                          </div>
+
+                          {/* Right: Universal Live Lyrics Panel (Spotify, YouTube, Browser) */}
+                          <div
+                            style={{
+                              width: 205,
+                              height: 145,
+                              borderRadius: 14,
+                              background: 'rgba(0, 0, 0, 0.42)',
+                              border: '1px solid rgba(255, 255, 255, 0.1)',
+                              padding: '8px 10px',
+                              boxSizing: 'border-box',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 4,
+                              flexShrink: 0,
+                              overflow: 'hidden',
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 9.5, fontWeight: 700, color: 'rgba(255,255,255,0.65)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                              <span>🎤 Lirik</span>
+                              {trackLyrics.synced && (
+                                <span style={{ color: '#22c55e', fontSize: 9 }}>● Synced</span>
+                              )}
+                            </div>
+                            <div
+                              style={{
+                                flex: 1,
+                                overflowY: 'auto',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: 4,
+                                paddingRight: 2,
+                              }}
+                            >
+                              {trackLyrics.loading ? (
+                                <span style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.5)', fontStyle: 'italic' }}>
+                                  Mencari lirik...
+                                </span>
+                              ) : trackLyrics.lines.length === 0 ? (
+                                <span style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.45)', fontStyle: 'italic' }}>
+                                  Lirik tidak ditemukan untuk trek ini.
+                                </span>
+                              ) : (
+                                (trackLyrics.synced && activeLyricIndex >= 0
+                                  ? trackLyrics.lines.slice(Math.max(0, activeLyricIndex - 1), activeLyricIndex + 5)
+                                  : trackLyrics.lines.slice(0, 40)
+                                ).map((line, i) => {
+                                  const actualIdx = trackLyrics.synced && activeLyricIndex >= 0
+                                    ? Math.max(0, activeLyricIndex - 1) + i
+                                    : i;
+                                  const isCur = trackLyrics.synced && actualIdx === activeLyricIndex;
+                                  return (
+                                    <div
+                                      key={`${actualIdx}-${line.text.slice(0, 10)}`}
+                                      style={{
+                                        fontSize: isCur ? 11.5 : 10.5,
+                                        fontWeight: isCur ? 700 : 500,
+                                        color: isCur ? '#ffffff' : 'rgba(255,255,255,0.52)',
+                                        lineHeight: 1.3,
+                                        transition: 'all 0.2s ease',
+                                      }}
+                                    >
+                                      {line.text}
+                                    </div>
+                                  );
+                                })
+                              )}
                             </div>
                           </div>
                         </div>
@@ -10669,6 +10874,7 @@ export default function Island() {
           <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
             {[
               { id: 18, label: "AKKarya", icon: <Layers size={11} /> },
+              ...(isMusicActive ? [{ id: 3, label: "Musik", icon: <Music size={11} /> }] : []),
               { id: 2, label: "Jam", icon: <Clock size={11} /> },
               { id: 16, label: "Shelf", icon: <Inbox size={11} /> },
               { id: 15, label: "Notes", icon: <FileText size={11} /> },
