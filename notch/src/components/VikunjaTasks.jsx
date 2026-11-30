@@ -231,6 +231,7 @@ export default function VikunjaTasks({
 
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [connectionMode, setConnectionMode] = useState("connecting");
+  const [pingMs, setPingMs] = useState(null);
   const [liveToast, setLiveToast] = useState(null);
   const [soundEnabled, setSoundEnabled] = useState(() => localStorage.getItem("vikunja_sound_enabled") !== "false");
   const [browserNotifEnabled, setBrowserNotifEnabled] = useState(() => localStorage.getItem("vikunja_browser_notif") === "true");
@@ -305,12 +306,14 @@ export default function VikunjaTasks({
     const headers = { Authorization: `Bearer ${activeTok}` };
 
     try {
+      const t0 = performance.now();
       const [userRes, projRes, teamRes, labelRes] = await Promise.all([
         fetch(`${base}/api/v1/user`, { headers }),
         fetch(`${base}/api/v1/projects`, { headers }),
         fetch(`${base}/api/v1/teams`, { headers }),
         fetch(`${base}/api/v1/labels`, { headers }),
       ]);
+      setPingMs(Math.max(1, Math.round(performance.now() - t0)));
 
       if (userRes.status === 401 || projRes.status === 401) {
         // Token expired / invalid
@@ -742,7 +745,7 @@ export default function VikunjaTasks({
 
           {token && (
             <span
-              title={connectionMode === "live" ? "Real-time SSE aktif" : "Smart polling setiap 15 detik"}
+              title={pingMs !== null ? `Latensi server: ${pingMs} ms` : "Mengukur koneksi server..."}
               style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -751,12 +754,20 @@ export default function VikunjaTasks({
                 fontWeight: 600,
                 padding: "1.5px 6px",
                 borderRadius: 999,
-                background: connectionMode === "live" ? "rgba(34, 197, 94, 0.16)" : "rgba(245, 158, 11, 0.16)",
-                color: connectionMode === "live" ? "#16a34a" : "#d97706",
+                background: pingMs === null || pingMs < 250
+                  ? "rgba(34, 197, 94, 0.14)"
+                  : pingMs < 600
+                    ? "rgba(245, 158, 11, 0.14)"
+                    : "rgba(239, 68, 68, 0.14)",
+                color: pingMs === null || pingMs < 250
+                  ? "#16a34a"
+                  : pingMs < 600
+                    ? "#d97706"
+                    : "#dc2626",
               }}
             >
-              {connectionMode === "live" ? <Wifi size={10} /> : <WifiOff size={10} />}
-              {connectionMode === "live" ? "Live" : "15s"}
+              {connectionMode === "live" || (pingMs !== null && pingMs < 600) ? <Wifi size={10} /> : <WifiOff size={10} />}
+              <span>{pingMs !== null ? `${pingMs}ms` : "..."}</span>
             </span>
           )}
 
