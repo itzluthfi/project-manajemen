@@ -21,7 +21,7 @@ import {
   LogOut,
 } from "lucide-react";
 
-export const DEFAULT_URL = "https://project-manajement.sir-l.web.id";
+export const DEFAULT_URL = "https://pm.akkarya.com";
 const POLL_INTERVAL_MS = 15000;
 
 export function playTaskChime() {
@@ -89,7 +89,14 @@ export default function VikunjaTasks({
   textColor = "#0f172a",
   isLight = true,
 }) {
-  const [url] = useState(() => localStorage.getItem("akkarya_url") || DEFAULT_URL);
+  const [url] = useState(() => {
+    const saved = localStorage.getItem("akkarya_url");
+    if (!saved || saved.includes("sir-l.web.id")) {
+      localStorage.setItem("akkarya_url", DEFAULT_URL);
+      return DEFAULT_URL;
+    }
+    return saved;
+  });
   const [currentUser, setCurrentUser] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem("akkarya_user") || "null");
@@ -359,19 +366,16 @@ export default function VikunjaTasks({
     }
     try {
       const base = url.replace(/\/+$/, "");
-      await fetch(`${base}/api/task/${task.id}`, {
-        method: "PUT",
+      const res = await fetch(`${base}/api/task/${task.id}`, {
+        method: "PATCH",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify({
-          title: task.title,
-          description: task.description || "",
           status: nextStatus,
-          priority: task.priority || "medium",
-          projectId: task.projectId,
-          userId: task.userId || null,
-          dueDate: task.dueDate || null,
         }),
       });
+      if (!res.ok) {
+        fetchAllData({ silent: true });
+      }
     } catch {
       fetchAllData({ silent: true });
     }
@@ -381,22 +385,16 @@ export default function VikunjaTasks({
     if (!selectedTask || detailSaving) return;
     setDetailSaving(true);
     const base = url.replace(/\/+$/, "");
-    const body = {
-      title: selectedTask.title,
-      description: selectedTask.description || "",
-      status: selectedTask.status || "to-do",
-      priority: selectedTask.priority || "medium",
-      projectId: selectedTask.projectId,
-      userId: selectedTask.userId ?? null,
-      dueDate: selectedTask.dueDate ?? null,
-      ...patch,
-    };
     try {
-      await fetch(`${base}/api/task/${selectedTask.id}`, {
-        method: "PUT",
+      const res = await fetch(`${base}/api/task/${selectedTask.id}`, {
+        method: "PATCH",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify(patch),
       });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        setError(errData?.message || "Gagal memperbarui task");
+      }
       await fetchAllData({ silent: true });
     } finally {
       setDetailSaving(false);
@@ -440,6 +438,7 @@ export default function VikunjaTasks({
         body: JSON.stringify({
           projectId: targetProjId,
           title,
+          description: "",
           status: "to-do",
           priority: "medium",
           userId: currentUser?.id || undefined,
@@ -448,8 +447,12 @@ export default function VikunjaTasks({
       if (res.ok) {
         setNewTaskTitle("");
         setIsAddingTask(false);
+        setError("");
         playTaskChime();
         await fetchAllData({ silent: true });
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        setError(errData?.message || `Gagal membuat task (${res.status})`);
       }
     } finally {
       setLoading(false);
