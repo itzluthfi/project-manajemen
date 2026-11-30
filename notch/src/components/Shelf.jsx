@@ -1050,8 +1050,8 @@ export default function Shelf({ accentColor = "#38bdf8", textColor = "#0f172a", 
               opacity: 1,
               borderColor: isDragOver ? accentColor : "color-mix(in srgb, var(--island-text-color, #0f172a) 18%, transparent)",
               backgroundColor: isDragOver 
-                ? (hasItems ? "rgba(10, 14, 22, 0.78)" : "rgba(56, 189, 248, 0.08)") 
-                : "rgba(18, 19, 24, 0.4)"
+                ? (hasItems ? (isLight ? "rgba(241, 245, 249, 0.88)" : "rgba(10, 14, 22, 0.78)") : "rgba(56, 189, 248, 0.1)") 
+                : (isLight ? "#f8fafc" : "rgba(18, 19, 24, 0.4)")
             }}
             transition={{ duration: 0.15 }}
             onClick={!hasItems && !isDragOver ? handlePickFiles : undefined}
@@ -1081,12 +1081,12 @@ export default function Shelf({ accentColor = "#38bdf8", textColor = "#0f172a", 
               animate={isDragOver ? { y: [-2, 2, -2] } : { y: 0 }}
               transition={{ repeat: Infinity, duration: 1.2, ease: "easeInOut" }}
             >
-              <Inbox size={26} color={isDragOver ? accentColor : "#9ca3af"} />
+              <Inbox size={26} color={isDragOver ? accentColor : (isLight ? "#64748b" : "#9ca3af")} />
             </motion.div>
             <span style={{
               fontSize: 13,
               fontWeight: 600,
-              color: isDragOver ? "#ffffff" : "#e5e7eb",
+              color: isDragOver ? (isLight ? "#0369a1" : "#ffffff") : textColor,
               letterSpacing: "-0.01em"
             }}>
               {isDragOver ? "Release to add" : "Drop files here or click to add"}

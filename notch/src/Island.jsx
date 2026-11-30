@@ -2597,6 +2597,9 @@ export default function Island() {
   // Vikunja Live Task Alert State (Banner in Notch Pill)
   const [vikunjaAlert, setVikunjaAlert] = useState(null);
   const [akkaryaTaskCount, setAkkaryaTaskCount] = useState(0);
+  const [isPinnedOpen, setIsPinnedOpen] = useState(false);
+  const isPinnedOpenRef = useRef(false);
+  isPinnedOpenRef.current = isPinnedOpen;
   const vikunjaAlertTimeout = useRef(null);
   const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
 
@@ -5125,16 +5128,18 @@ export default function Island() {
   const isFree = positionMode === "free";
   const sideStyles = useMemo(() => {
     switch (positionMode) {
-      case 'top-left': return { left: '15px', top: '6px', x: '0%' };
-      case 'top-right': return { left: 'calc(100% - 15px)', top: '6px', x: '-100%' };
-      case 'bottom-left': return { left: '15px', top: 'auto', bottom: '45px', x: '0%' };
-      case 'bottom-right': return { left: 'calc(100% - 15px)', top: 'auto', bottom: '45px', x: '-100%' };
-      case 'top-center': return { left: isCompactWinOverlay ? '50%' : '49.8%', top: '0px', x: '-50%' };
-      case 'bottom-center': return { left: isCompactWinOverlay ? '50%' : '49.8%', top: 'auto', bottom: '45px', x: '-50%' };
+      case 'top-left': return { left: '12px', top: '6px', x: '0%', y: '0%' };
+      case 'top-right': return { left: 'calc(100% - 12px)', top: '6px', x: '-100%', y: '0%' };
+      case 'left-center': return { left: '12px', top: '50%', x: '0%', y: '-50%' };
+      case 'right-center': return { left: 'calc(100% - 12px)', top: '50%', x: '-100%', y: '-50%' };
+      case 'bottom-left': return { left: '12px', top: 'auto', bottom: '45px', x: '0%', y: '0%' };
+      case 'bottom-right': return { left: 'calc(100% - 12px)', top: 'auto', bottom: '45px', x: '-100%', y: '0%' };
+      case 'top-center': return { left: isCompactWinOverlay ? '50%' : '49.8%', top: '0px', x: '-50%', y: '0%' };
+      case 'bottom-center': return { left: isCompactWinOverlay ? '50%' : '49.8%', top: 'auto', bottom: '45px', x: '-50%', y: '0%' };
       default:
         return isCompactWinOverlay
-          ? { left: '50%', top: islandY <= 0 ? '0px' : '24px', x: '-50%' }
-          : { left: `${islandX}%`, top: `${islandY}px`, x: '-50%' };
+          ? { left: '50%', top: islandY <= 0 ? '0px' : '24px', x: '-50%', y: '0%' }
+          : { left: `${islandX}%`, top: `${islandY}px`, x: '-50%', y: '0%' };
     }
   }, [positionMode, islandX, islandY, isCompactWinOverlay]);
 
@@ -5273,6 +5278,7 @@ export default function Island() {
       }}
       onMouseLeave={(e) => {
         suppressClick.current = false;
+        if (isPinnedOpenRef.current) return;
         if (isDraggingRef.current || isExternalFileDragRef.current || isShelfDragOutActiveRef.current) return;
         // Switching to WS_EX_TRANSPARENT / pointer-events: none synthesizes mouseleave while
         // the physical cursor is still inside the pill; let Rust's cursor watcher exit cleanly.
@@ -5286,7 +5292,7 @@ export default function Island() {
         if (mouseLeaveTimer.current) clearTimeout(mouseLeaveTimer.current);
         mouseLeaveTimer.current = setTimeout(() => {
           mouseLeaveTimer.current = null;
-          if (ctrlHeldRef.current) return;
+          if (ctrlHeldRef.current || isPinnedOpenRef.current) return;
           setHoverState(false);
           updateMouseIgnore(true, true, false);
 
@@ -5294,7 +5300,7 @@ export default function Island() {
           const isLauncher = currentTab === 14;
           if (isLauncher && (activeTag === "INPUT" || activeTag === "TEXTAREA")) {
             document.activeElement?.blur();
-          } else if (activeTag === "INPUT" || activeTag === "TEXTAREA") {
+          } else if (activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT") {
             return;
           }
 
@@ -5321,7 +5327,7 @@ export default function Island() {
           } else {
             setMode("still");
           }
-        }, 150);
+        }, 700);
       }}
       onClick={(e) => {
         if (ctrlHeldRef.current || e?.ctrlKey || e?.metaKey) {
@@ -5352,6 +5358,7 @@ export default function Island() {
         width: `${width}px`,
         height: `${height}px`,
         x: sideStyles.x,
+        y: sideStyles.y || '0%',
         left: sideStyles.left,
         top: sideStyles.top || 'auto',
         bottom: sideStyles.bottom || 'auto',
@@ -5375,6 +5382,7 @@ export default function Island() {
             ? 0
             : 1,
         x: sideStyles.x,
+        y: sideStyles.y || '0%',
         borderTopLeftRadius: 0,
         borderTopRightRadius: 0,
         borderBottomLeftRadius:
@@ -9948,13 +9956,34 @@ export default function Island() {
                         }}>
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 5, width: '100%' }}>
                             {[
-                              { val: "top-left", label: "Top Left" },
-                              { val: "top-center", label: "Top Center" },
-                              { val: "top-right", label: "Top Right" },
-                              { val: "bottom-left", label: "Bottom Left" },
-                              { val: "bottom-center", label: "Bottom Center" },
-                              { val: "bottom-right", label: "Bottom Right" }
-                            ].map((pos) => {
+                              { val: "top-left", label: "↖ Top Left" },
+                              { val: "top-center", label: "⬆ Top Center" },
+                              { val: "top-right", label: "↗ Top Right" },
+                              { val: "left-center", label: "⬅ Left Center" },
+                              { val: null, label: "" },
+                              { val: "right-center", label: "➡ Right Center" },
+                              { val: "bottom-left", label: "↙ Bottom Left" },
+                              { val: "bottom-center", label: "⬇ Bottom Center" },
+                              { val: "bottom-right", label: "↘ Bottom Right" }
+                            ].map((pos, idx) => {
+                              if (!pos.val) {
+                                return (
+                                  <div
+                                    key={`empty-${idx}`}
+                                    style={{
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                      fontSize: 9.5,
+                                      opacity: 0.45,
+                                      color: textColor,
+                                      fontWeight: 600,
+                                    }}
+                                  >
+                                    Dock Position
+                                  </div>
+                                );
+                              }
                               const isSel = positionMode === pos.val;
                               return (
                                 <button
@@ -9968,16 +9997,13 @@ export default function Island() {
                                     padding: '5px 6px',
                                     borderRadius: 8,
                                     background: isSel
-                                      ? 'linear-gradient(180deg, #14325c 0%, #0b1b33 100%)'
-                                      : 'linear-gradient(180deg, #1c1f2b 0%, #12141c 100%)',
+                                      ? '#1967d2'
+                                      : (isLightTheme ? '#f1f5f9' : 'linear-gradient(180deg, #1c1f2b 0%, #12141c 100%)'),
                                     border: isSel
-                                      ? '1px solid rgba(10, 132, 255, 0.55)'
-                                      : '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)',
-                                    boxShadow: isSel
-                                      ? '0 3px 8px rgba(0, 0, 0, 0.8), inset 0 1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 20%, transparent)'
-                                      : '0 2px 5px rgba(0, 0, 0, 0.6), inset 0 1px 1px color-mix(in srgb, var(--island-text-color, #0f172a) 8%, transparent)',
-                                    color: isSel ? '#60a5fa' : 'rgba(255, 255, 255, 0.72)',
-                                    fontSize: 10.5,
+                                      ? '1px solid #1967d2'
+                                      : `1px solid ${isLightTheme ? 'rgba(15, 23, 42, 0.12)' : 'rgba(255, 255, 255, 0.1)'}`,
+                                    color: isSel ? '#ffffff' : textColor,
+                                    fontSize: 10,
                                     fontWeight: isSel ? 700 : 600,
                                     cursor: 'pointer',
                                     transition: 'all 0.15s ease'
@@ -10676,23 +10702,47 @@ export default function Island() {
             })}
           </div>
 
-          <button
-            onClick={() => moveTab(1)}
-            title="Halaman berikutnya"
-            style={{
-              background: "transparent",
-              border: "none",
-              color: textColor,
-              opacity: 0.7,
-              cursor: "pointer",
-              padding: "2px 6px",
-              display: "flex",
-              alignItems: "center",
-              borderRadius: 6,
-            }}
-          >
-            <ChevronRight size={13} />
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+            <button
+              onClick={() => setIsPinnedOpen((p) => !p)}
+              title={isPinnedOpen ? "Lepas Pin (Notch akan menutup otomatis saat kursor keluar)" : "Pin / Kunci Notch agar tetap terbuka"}
+              style={{
+                background: isPinnedOpen ? "rgba(25, 103, 210, 0.16)" : "transparent",
+                border: isPinnedOpen ? "1px solid rgba(25, 103, 210, 0.4)" : "none",
+                color: isPinnedOpen ? "#1967d2" : textColor,
+                opacity: isPinnedOpen ? 1 : 0.7,
+                cursor: "pointer",
+                padding: "2px 6px",
+                display: "flex",
+                alignItems: "center",
+                gap: 3,
+                borderRadius: 999,
+                fontSize: 10,
+                fontWeight: 600,
+              }}
+            >
+              <span>📌</span>
+              {isPinnedOpen && <span>Pinned</span>}
+            </button>
+
+            <button
+              onClick={() => moveTab(1)}
+              title="Halaman berikutnya"
+              style={{
+                background: "transparent",
+                border: "none",
+                color: textColor,
+                opacity: 0.7,
+                cursor: "pointer",
+                padding: "2px 6px",
+                display: "flex",
+                alignItems: "center",
+                borderRadius: 6,
+              }}
+            >
+              <ChevronRight size={13} />
+            </button>
+          </div>
         </div>
       )}
       </div>

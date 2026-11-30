@@ -179,6 +179,8 @@ pub fn compute_windows_overlay_rect(
     let (win_x, win_y) = match position_mode {
         "top-left" => (disp_x, disp_y),
         "top-right" => (disp_x + disp_w - win_w, disp_y),
+        "left-center" => (disp_x, disp_y + ((disp_h - win_h) / 2)),
+        "right-center" => (disp_x + disp_w - win_w, disp_y + ((disp_h - win_h) / 2)),
         "bottom-left" => (disp_x, disp_y + disp_h - win_h),
         "bottom-right" => (disp_x + disp_w - win_w, disp_y + disp_h - win_h),
         "bottom-center" => (center_x - (win_w / 2), disp_y + disp_h - win_h),
