@@ -315,7 +315,7 @@ export default function VikunjaTasks({
       ]);
       setPingMs(Math.max(1, Math.round(performance.now() - t0)));
 
-      if (userRes.status === 401 || projRes.status === 401) {
+      if (projRes.status === 401) {
         // Token expired / invalid
         handleLogout();
         return;
@@ -419,11 +419,47 @@ export default function VikunjaTasks({
       }
       const data = await res.json();
       if (data.token) {
-        setToken(data.token);
-        localStorage.setItem("vikunja_token", data.token);
+        let finalToken = data.token;
+        try {
+          const jwtHeaders = { Authorization: `Bearer ${data.token}`, "Content-Type": "application/json" };
+          // Fetch & cache user info while we have the JWT
+          const uRes = await fetch(`${base}/api/v1/user`, { headers: jwtHeaders });
+          if (uRes.ok) {
+            const uData = await uRes.json();
+            setCurrentUser(uData);
+            localStorage.setItem("akkarya_custom_user", JSON.stringify(uData));
+          }
+          // Mint a long-lived persistent API token (expires 2030) so session never logs out after 10 mins
+          const rRes = await fetch(`${base}/api/v1/routes`, { headers: jwtHeaders });
+          if (rRes.ok) {
+            const routes = await rRes.json();
+            const perms = {};
+            for (const [k, v] of Object.entries(routes)) {
+              perms[k] = Object.keys(v);
+            }
+            const tRes = await fetch(`${base}/api/v1/tokens`, {
+              method: "PUT",
+              headers: jwtHeaders,
+              body: JSON.stringify({
+                title: `AKKarya Notch (${new Date().toISOString().slice(0, 10)})`,
+                expires_at: "2030-01-01T00:00:00Z",
+                permissions: perms,
+              }),
+            });
+            if (tRes.ok) {
+              const tData = await tRes.json();
+              if (tData?.token) {
+                finalToken = tData.token;
+              }
+            }
+          }
+        } catch {}
+
+        setToken(finalToken);
+        localStorage.setItem("vikunja_token", finalToken);
         setShowLoginForm(false);
         setLoginPassword("");
-        await fetchAllData({ overrideToken: data.token });
+        await fetchAllData({ overrideToken: finalToken });
       }
     } catch (err) {
       setLoginError(err.message || "Gagal masuk ke AKKarya");
