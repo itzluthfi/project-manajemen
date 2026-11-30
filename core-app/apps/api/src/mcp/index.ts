@@ -53,6 +53,7 @@ async function validateBearerToken(
 
   const headers = new Headers();
   headers.set("authorization", `Bearer ${token}`);
+  headers.set("x-api-key", token);
   const session = await auth.api.getSession({ headers });
 
   if (!session?.user?.id) return null;
