@@ -2220,7 +2220,7 @@ const FlipCard = ({ digit, width = 72, height = 64, fontSize = 38 }) => {
   );
 };
 
-const ScrollingTitle = ({ text = "", fontSize = 16 }) => {
+const ScrollingTitle = ({ text = "", fontSize = 16, color = "#ffffff" }) => {
   const containerRef = useRef(null);
   const textRef = useRef(null);
   const [scrollDistance, setScrollDistance] = useState(0);
@@ -2270,7 +2270,7 @@ const ScrollingTitle = ({ text = "", fontSize = 16 }) => {
             display: 'inline-block',
             fontSize,
             fontWeight: 700,
-            color: 'var(--island-text-color, #0f172a)',
+            color,
             fontFamily: 'OpenRunde, system-ui, sans-serif'
           }}
         >
@@ -2282,7 +2282,7 @@ const ScrollingTitle = ({ text = "", fontSize = 16 }) => {
             margin: 0,
             fontSize,
             fontWeight: 700,
-            color: 'var(--island-text-color, #0f172a)',
+            color,
             whiteSpace: 'nowrap',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
@@ -3498,7 +3498,7 @@ export default function Island() {
       targetTag === "TEXTAREA" ||
       targetTag === "SELECT" ||
       targetTag === "LABEL" ||
-      target?.closest?.("button") ||
+      target?.closest?.("button, a, input, textarea, select, label, [role='button'], [data-interactive='true']") ||
       target?.closest?.(".radio-label") ||
       target?.closest?.(".clipboard-row") ||
       target?.closest?.(".notification-card") ||
@@ -5435,7 +5435,7 @@ export default function Island() {
           } else {
             setMode("still");
           }
-        }, 700);
+        }, 1200);
       }}
       onClick={(e) => {
         if (ctrlHeldRef.current || e?.ctrlKey || e?.metaKey) {
@@ -5450,12 +5450,17 @@ export default function Island() {
         // If a notification alert is showing, clicking the island outside interactive buttons shouldn't toggle mode
         if (notificationAlert) return;
 
+        // When already expanded (mode === "large"), never collapse on clicks inside the panel
+        if (mode === "large") {
+          return;
+        }
+
         const activeTag = document.activeElement?.tagName;
         if (activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT") {
           document.activeElement.blur();
         }
 
-        setMode(prev => prev === "large" ? "quick" : "large");
+        setMode("large");
         updateMouseIgnore(false, true);
       }}
       onWheel={handleWheelSwipe}
@@ -7928,7 +7933,7 @@ export default function Island() {
                                   <Music size={10} color={mediaAccent} />
                                   <span>{appLabel}</span>
                                 </div>
-                                <span style={{ fontSize: 9.5, fontWeight: 600, color: 'color-mix(in srgb, var(--island-text-color, #0f172a) 45%, transparent)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                                <span style={{ fontSize: 9.5, fontWeight: 600, color: 'rgba(255, 255, 255, 0.6)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                                   {spotifyTrack.state === 'playing' ? 'Playing' : 'Paused'}
                                 </span>
                               </div>
@@ -10892,7 +10897,6 @@ export default function Island() {
             {[
               { id: 18, label: "AKKarya", icon: <Layers size={11} /> },
               ...(isMusicActive ? [{ id: 3, label: "Musik", icon: <Music size={11} /> }] : []),
-              { id: 2, label: "Jam", icon: <Clock size={11} /> },
               { id: 16, label: "Shelf", icon: <Inbox size={11} /> },
               { id: 15, label: "Notes", icon: <FileText size={11} /> },
               { id: 9, label: "Settings", icon: <Settings size={11} /> },

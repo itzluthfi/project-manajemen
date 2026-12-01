@@ -930,6 +930,8 @@ export default function VikunjaTasks({
         </div>
       ) : selectedTask ? (
         <div
+          data-interactive="true"
+          onClick={(e) => e.stopPropagation()}
           style={{
             flex: 1,
             minHeight: 0,
@@ -1544,7 +1546,8 @@ export default function VikunjaTasks({
                     return (
                       <div
                         key={t.id}
-                        onClick={() => openTaskDetail(t)}
+                        data-interactive="true"
+                        onClick={(e) => { e.stopPropagation(); openTaskDetail(t); }}
                         title="Klik untuk edit PIC, Deadline, Status, Prioritas & Komentar"
                         style={{
                           display: "flex",
