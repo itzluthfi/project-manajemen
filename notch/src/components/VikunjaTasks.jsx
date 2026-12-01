@@ -931,6 +931,7 @@ export default function VikunjaTasks({
       ) : selectedTask ? (
         <div
           data-interactive="true"
+          data-scrollable="true"
           onClick={(e) => e.stopPropagation()}
           style={{
             flex: 1,

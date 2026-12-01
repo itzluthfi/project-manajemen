@@ -170,7 +170,7 @@ pub fn compute_windows_overlay_rect(
     // Keep a fixed compact overlay HWND covering every pill/tab state without resizing on hover,
     // avoiding DWM/WebView2 surface reallocations and coordinate shifts during animations.
     let target_w_log = 960.0_f64.min(disp_w_log);
-    let target_h_log = 368.0_f64.min(disp_h_log);
+    let target_h_log = 520.0_f64.min(disp_h_log);
 
     let win_w = (target_w_log * eff_scale).round().max(1.0) as i32;
     let win_h = (target_h_log * eff_scale).round().max(1.0) as i32;
