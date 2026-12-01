@@ -5246,8 +5246,8 @@ export default function Island() {
     switch (positionMode) {
       case 'top-left': return { left: '12px', top: '6px', x: '0%', y: '0%' };
       case 'top-right': return { left: 'calc(100% - 12px)', top: '6px', x: '-100%', y: '0%' };
-      case 'left-center': return { left: '12px', top: '50%', x: '0%', y: '-50%' };
-      case 'right-center': return { left: 'calc(100% - 12px)', top: '50%', x: '-100%', y: '-50%' };
+      case 'left-center': return { left: '0px', top: '50%', x: '0%', y: '-50%' };
+      case 'right-center': return { left: '100%', top: '50%', x: '-100%', y: '-50%' };
       case 'bottom-left': return { left: '12px', top: 'auto', bottom: '45px', x: '0%', y: '0%' };
       case 'bottom-right': return { left: 'calc(100% - 12px)', top: 'auto', bottom: '45px', x: '-100%', y: '0%' };
       case 'top-center': return { left: isCompactWinOverlay ? '50%' : '49.8%', top: '0px', x: '-50%', y: '0%' };
@@ -5260,6 +5260,22 @@ export default function Island() {
   }, [positionMode, islandX, islandY, isCompactWinOverlay]);
 
   const isAtTop = (sideStyles.top === '0px' || (positionMode === 'free' && islandY === 0)) && theme !== 'win95';
+  const cornerRadius = theme === "win95" ? 0 : (mode === "large" ? 26 : 20);
+  const cornerRadii = useMemo(() => {
+    if (theme === "win95") {
+      return { tl: 0, tr: 0, bl: 0, br: 0 };
+    }
+    if (positionMode === "right-center") {
+      return { tl: cornerRadius, tr: 0, bl: cornerRadius, br: 0 };
+    }
+    if (positionMode === "left-center") {
+      return { tl: 0, tr: cornerRadius, bl: 0, br: cornerRadius };
+    }
+    if (isAtTop) {
+      return { tl: 0, tr: 0, bl: cornerRadius, br: cornerRadius };
+    }
+    return { tl: cornerRadius, tr: cornerRadius, bl: cornerRadius, br: cornerRadius };
+  }, [theme, positionMode, isAtTop, cornerRadius]);
   const islandBorderStroke = theme === "win95"
     ? "none"
     : islandBorderEnabled
@@ -5483,10 +5499,10 @@ export default function Island() {
         left: sideStyles.left,
         top: sideStyles.top || 'auto',
         bottom: sideStyles.bottom || 'auto',
-        borderTopLeftRadius: 0,
-        borderTopRightRadius: 0,
-        borderBottomLeftRadius: 20,
-        borderBottomRightRadius: 20,
+        borderTopLeftRadius: cornerRadii.tl,
+        borderTopRightRadius: cornerRadii.tr,
+        borderBottomLeftRadius: cornerRadii.bl,
+        borderBottomRightRadius: cornerRadii.br,
       }}
       animate={{
         width: `${width}px`,
@@ -5504,24 +5520,10 @@ export default function Island() {
             : 1,
         x: sideStyles.x,
         y: sideStyles.y || '0%',
-        borderTopLeftRadius: 0,
-        borderTopRightRadius: 0,
-        borderBottomLeftRadius:
-          mode === "large" && theme === "win95"
-            ? 0
-            : mode === "large"
-              ? 26
-              : theme === "win95"
-                ? 0
-                : 20,
-        borderBottomRightRadius:
-          mode === "large" && theme === "win95"
-            ? 0
-            : mode === "large"
-              ? 26
-              : theme === "win95"
-                ? 0
-                : 20,
+        borderTopLeftRadius: cornerRadii.tl,
+        borderTopRightRadius: cornerRadii.tr,
+        borderBottomLeftRadius: cornerRadii.bl,
+        borderBottomRightRadius: cornerRadii.br,
         boxShadow: isLightTheme
           ? (isHovered
               ? "0 14px 32px rgba(15, 23, 42, 0.16), 0 4px 10px rgba(15, 23, 42, 0.08)"
