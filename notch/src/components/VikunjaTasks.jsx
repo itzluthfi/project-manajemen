@@ -19,6 +19,10 @@ import {
   MessageSquare,
   Send,
   LogOut,
+  Trash2,
+  Search,
+  Edit3,
+  Tag,
 } from "lucide-react";
 
 export const DEFAULT_URL = "https://pm.akkarya.com";
@@ -126,6 +130,13 @@ export default function VikunjaTasks({
   const [taskComments, setTaskComments] = useState([]);
   const [newComment, setNewComment] = useState("");
   const [detailSaving, setDetailSaving] = useState(false);
+  const [workspaceLabels, setWorkspaceLabels] = useState([]);
+  const [taskLabels, setTaskLabels] = useState([]);
+  const [showLabelPicker, setShowLabelPicker] = useState(false);
+  const [isEditingDesc, setIsEditingDesc] = useState(false);
+  const [descDraft, setDescDraft] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [liveToast, setLiveToast] = useState(null);
@@ -229,10 +240,16 @@ export default function VikunjaTasks({
         return;
       }
 
-      const [orgRes, projRes] = await Promise.all([
+      const [orgRes, projRes, labelsRes] = await Promise.all([
         fetch(`${base}/api/auth/organization/get-full-organization?organizationId=${activeWs.id}`, { headers }),
         fetch(`${base}/api/project?workspaceId=${activeWs.id}`, { headers }),
+        fetch(`${base}/api/label/workspace/${activeWs.id}`, { headers }),
       ]);
+
+      if (labelsRes.ok) {
+        const lbls = await labelsRes.json();
+        if (Array.isArray(lbls)) setWorkspaceLabels(lbls);
+      }
 
       if (orgRes.ok) {
         const orgData = await orgRes.json();
@@ -343,18 +360,113 @@ export default function VikunjaTasks({
   const openTaskDetail = async (task) => {
     setSelectedTask(task);
     setTaskComments([]);
+    setTaskLabels([]);
     setNewComment("");
+    setIsEditingDesc(false);
+    setDescDraft(task.description || "");
+    setConfirmDelete(false);
+    setShowLabelPicker(false);
     try {
       const base = url.replace(/\/+$/, "");
-      const res = await fetch(`${base}/api/activity/${task.id}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
+      const headers = { Authorization: `Bearer ${token}` };
+      const [detailRes, actRes, lblRes] = await Promise.all([
+        fetch(`${base}/api/task/${task.id}`, { headers }),
+        fetch(`${base}/api/activity/${task.id}`, { headers }),
+        fetch(`${base}/api/label/task/${task.id}`, { headers }),
+      ]);
+      if (detailRes.ok) {
+        const full = await detailRes.json();
+        if (full && full.id) {
+          setSelectedTask((prev) => (prev?.id === full.id ? { ...prev, ...full } : prev));
+          setDescDraft(full.description || "");
+        }
+      }
+      if (actRes.ok) {
+        const data = await actRes.json();
         const comments = (Array.isArray(data) ? data : []).filter((a) => a.type === "comment");
         setTaskComments(comments);
       }
+      if (lblRes.ok) {
+        const lbls = await lblRes.json();
+        if (Array.isArray(lbls)) setTaskLabels(lbls);
+      }
     } catch {}
+  };
+
+  const toggleTaskLabel = async (labelId) => {
+    if (!selectedTask || detailSaving) return;
+    const has = taskLabels.some((l) => l.id === labelId);
+    const base = url.replace(/\/+$/, "");
+    setDetailSaving(true);
+    try {
+      if (has) {
+        const res = await fetch(`${base}/api/label/${labelId}`, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ taskId: selectedTask.id }),
+        });
+        if (res.ok) setTaskLabels((prev) => prev.filter((l) => l.id !== labelId));
+      } else {
+        const res = await fetch(`${base}/api/label/${labelId}`, {
+          method: "PUT",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ taskId: selectedTask.id }),
+        });
+        if (res.ok) {
+          const found = workspaceLabels.find((l) => l.id === labelId);
+          if (found) setTaskLabels((prev) => [...prev, found]);
+        }
+      }
+    } finally {
+      setDetailSaving(false);
+    }
+  };
+
+  const saveDescription = async () => {
+    if (!selectedTask || detailSaving) return;
+    await updateTaskField({ description: descDraft });
+    setSelectedTask((prev) => (prev ? { ...prev, description: descDraft } : prev));
+    setIsEditingDesc(false);
+  };
+
+  const toggleChecklistLine = async (lineIdx) => {
+    if (!selectedTask || detailSaving) return;
+    const lines = String(selectedTask.description || "").split("\n");
+    const line = lines[lineIdx];
+    if (typeof line !== "string") return;
+    if (/^\s*[-*]\s*\[ \]\s*/.test(line)) {
+      lines[lineIdx] = line.replace(/\[ \]/, "[x]");
+    } else if (/^\s*[-*]\s*\[[xX]\]\s*/.test(line)) {
+      lines[lineIdx] = line.replace(/\[[xX]\]/, "[ ]");
+    } else {
+      return;
+    }
+    const nextDesc = lines.join("\n");
+    setSelectedTask((prev) => (prev ? { ...prev, description: nextDesc } : prev));
+    setDescDraft(nextDesc);
+    await updateTaskField({ description: nextDesc });
+  };
+
+  const handleDeleteTask = async () => {
+    if (!selectedTask || detailSaving) return;
+    if (!confirmDelete) {
+      setConfirmDelete(true);
+      return;
+    }
+    setDetailSaving(true);
+    try {
+      const base = url.replace(/\/+$/, "");
+      const res = await fetch(`${base}/api/task/${selectedTask.id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        setTasks((prev) => prev.filter((t) => t.id !== selectedTask.id));
+        setSelectedTask(null);
+      }
+    } finally {
+      setDetailSaving(false);
+    }
   };
 
   const toggleDone = async (task, e) => {
@@ -485,15 +597,20 @@ export default function VikunjaTasks({
   };
 
   const filteredTasks = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return tasks.filter((t) => {
       if (selectedFilter !== "all" && selectedFilter !== "teams") {
         if (t.projectId !== selectedFilter) return false;
       }
       if (filterOnlyMine && t.userId !== currentUser?.id) return false;
       if (filterMemberId && t.userId !== filterMemberId) return false;
+      if (q) {
+        const hay = `${t.title || ""} ${t.assigneeName || ""} ${t.projectName || ""} ${t.status || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
       return true;
     });
-  }, [tasks, selectedFilter, filterOnlyMine, filterMemberId, currentUser]);
+  }, [tasks, selectedFilter, filterOnlyMine, filterMemberId, currentUser, searchQuery]);
 
   const getProjectMeta = (name) => {
     const lower = (name || "").toLowerCase();
@@ -860,6 +977,28 @@ export default function VikunjaTasks({
             </div>
 
             {detailSaving && <span style={{ fontSize: 9.5, color: accentColor, fontWeight: 600 }}>Menyimpan...</span>}
+
+            <button
+              onClick={handleDeleteTask}
+              title={confirmDelete ? "Klik lagi untuk konfirmasi hapus task" : "Hapus task"}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 3,
+                padding: "2px 7px",
+                borderRadius: 6,
+                border: `1px solid ${confirmDelete ? "#ef4444" : borderCol}`,
+                background: confirmDelete ? "rgba(239, 68, 68, 0.14)" : surfaceBg,
+                color: confirmDelete ? "#ef4444" : mutedText,
+                fontSize: 10,
+                fontWeight: 600,
+                cursor: "pointer",
+                flexShrink: 0,
+              }}
+            >
+              <Trash2 size={10.5} />
+              {confirmDelete && <span>Hapus?</span>}
+            </button>
           </div>
 
           {/* PIC & Deadline */}
@@ -952,6 +1091,202 @@ export default function VikunjaTasks({
                 );
               })}
             </div>
+          </div>
+
+          {/* Labels */}
+          <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
+            <span style={{ fontSize: 10, fontWeight: 700, color: mutedText, display: "inline-flex", alignItems: "center", gap: 3 }}>
+              <Tag size={10} />
+              <span>Label:</span>
+            </span>
+            {taskLabels.map((lbl) => (
+              <span
+                key={lbl.id}
+                onClick={() => toggleTaskLabel(lbl.id)}
+                title="Klik untuk lepas label"
+                style={{
+                  padding: "1.5px 7px",
+                  borderRadius: 999,
+                  fontSize: 9.5,
+                  fontWeight: 700,
+                  background: `${lbl.color || "#64748b"}22`,
+                  color: lbl.color || textColor,
+                  border: `1px solid ${lbl.color || borderCol}55`,
+                  cursor: "pointer",
+                }}
+              >
+                {lbl.name} ×
+              </span>
+            ))}
+            <button
+              onClick={() => setShowLabelPicker((p) => !p)}
+              style={{
+                padding: "1.5px 7px",
+                borderRadius: 999,
+                fontSize: 9.5,
+                fontWeight: 600,
+                background: surfaceBg,
+                color: mutedText,
+                border: `1px dashed ${borderCol}`,
+                cursor: "pointer",
+              }}
+            >
+              {showLabelPicker ? "Tutup" : "+ Label"}
+            </button>
+          </div>
+          {showLabelPicker && workspaceLabels.length > 0 && (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 4, padding: "5px 7px", borderRadius: 7, background: surfaceBg, border: `1px solid ${borderCol}` }}>
+              {workspaceLabels.map((wl) => {
+                const active = taskLabels.some((tl) => tl.id === wl.id);
+                return (
+                  <button
+                    key={wl.id}
+                    onClick={() => toggleTaskLabel(wl.id)}
+                    style={{
+                      padding: "2px 7px",
+                      borderRadius: 999,
+                      fontSize: 9.5,
+                      fontWeight: active ? 700 : 500,
+                      background: active ? `${wl.color || "#2563eb"}26` : cardBg,
+                      color: active ? (wl.color || accentColor) : textColor,
+                      border: `1px solid ${active ? (wl.color || accentColor) : borderCol}`,
+                      cursor: "pointer",
+                    }}
+                  >
+                    {active ? "✓ " : ""}{wl.name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Isi / Deskripsi Task */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 4, borderTop: `1px solid ${borderCol}`, paddingTop: 6 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <span style={{ fontSize: 10, fontWeight: 700, color: mutedText }}>Isi & Checklist Tugas</span>
+              {!isEditingDesc ? (
+                <button
+                  onClick={() => { setDescDraft(selectedTask.description || ""); setIsEditingDesc(true); }}
+                  style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "1.5px 7px", borderRadius: 5, border: `1px solid ${borderCol}`, background: surfaceBg, color: textColor, fontSize: 9.5, fontWeight: 600, cursor: "pointer" }}
+                >
+                  <Edit3 size={9.5} />
+                  <span>Edit</span>
+                </button>
+              ) : (
+                <div style={{ display: "flex", gap: 4 }}>
+                  <button
+                    onClick={saveDescription}
+                    disabled={detailSaving}
+                    style={{ padding: "1.5px 8px", borderRadius: 5, border: "none", background: accentColor, color: "#fff", fontSize: 9.5, fontWeight: 600, cursor: "pointer" }}
+                  >
+                    Simpan
+                  </button>
+                  <button
+                    onClick={() => setIsEditingDesc(false)}
+                    style={{ padding: "1.5px 7px", borderRadius: 5, border: `1px solid ${borderCol}`, background: surfaceBg, color: textColor, fontSize: 9.5, fontWeight: 600, cursor: "pointer" }}
+                  >
+                    Batal
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {isEditingDesc ? (
+              <textarea
+                value={descDraft}
+                onChange={(e) => setDescDraft(e.target.value)}
+                rows={4}
+                placeholder="Tulis deskripsi atau checklist (- [ ] item)..."
+                style={{
+                  width: "100%",
+                  boxSizing: "border-box",
+                  padding: "6px 8px",
+                  borderRadius: 6,
+                  border: `1px solid ${accentColor}`,
+                  background: inputBg,
+                  color: textColor,
+                  fontSize: 11,
+                  lineHeight: 1.45,
+                  resize: "vertical",
+                  outline: "none",
+                  fontFamily: "inherit",
+                  userSelect: "text",
+                }}
+              />
+            ) : (
+              <div
+                style={{
+                  padding: "6px 8px",
+                  borderRadius: 6,
+                  background: surfaceBg,
+                  fontSize: 11,
+                  lineHeight: 1.45,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 3,
+                  userSelect: "text",
+                }}
+              >
+                {!selectedTask.description?.trim() ? (
+                  <span style={{ color: mutedText, fontStyle: "italic", fontSize: 10.5 }}>Belum ada deskripsi. Klik Edit untuk menambahkan.</span>
+                ) : (
+                  String(selectedTask.description).split("\n").map((rawLine, idx) => {
+                    const line = rawLine.trim();
+                    if (!line) return <div key={idx} style={{ height: 2 }} />;
+
+                    const imgMatch = line.match(/^!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)$/);
+                    if (imgMatch) {
+                      return (
+                        <a key={idx} href={imgMatch[2]} target="_blank" rel="noreferrer" style={{ display: "block", marginTop: 3 }}>
+                          <img
+                            src={imgMatch[2]}
+                            alt={imgMatch[1] || "Lampiran"}
+                            style={{ maxWidth: "100%", maxHeight: 130, borderRadius: 6, border: `1px solid ${borderCol}`, objectFit: "contain" }}
+                          />
+                        </a>
+                      );
+                    }
+
+                    const checkMatch = rawLine.match(/^\s*[-*]\s*\[([ xX])\]\s*(.*)$/);
+                    if (checkMatch) {
+                      const checked = checkMatch[1].toLowerCase() === "x";
+                      const labelText = checkMatch[2].replace(/\*\*/g, "");
+                      return (
+                        <label
+                          key={idx}
+                          onClick={(e) => { e.preventDefault(); toggleChecklistLine(idx); }}
+                          style={{ display: "flex", alignItems: "flex-start", gap: 6, cursor: "pointer", padding: "1px 0" }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            readOnly
+                            style={{ marginTop: 2, accentColor: accentColor, cursor: "pointer" }}
+                          />
+                          <span style={{ textDecoration: checked ? "line-through" : "none", opacity: checked ? 0.6 : 1 }}>
+                            {labelText}
+                          </span>
+                        </label>
+                      );
+                    }
+
+                    if (/^#{1,3}\s+/.test(line)) {
+                      return (
+                        <div key={idx} style={{ fontWeight: 700, fontSize: 11, color: accentColor, marginTop: 2 }}>
+                          {line.replace(/^#{1,3}\s+/, "").replace(/\*\*/g, "")}
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div key={idx} style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                        {rawLine.replace(/\*\*/g, "")}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
           </div>
 
           {/* Comments */}
@@ -1062,26 +1397,47 @@ export default function VikunjaTasks({
             </div>
 
             {selectedFilter !== "teams" && (
-              <button
-                onClick={() => setFilterOnlyMine((prev) => !prev)}
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 4,
-                  padding: "2px 7px",
-                  borderRadius: 999,
-                  border: `1px solid ${filterOnlyMine ? accentColor : borderCol}`,
-                  background: filterOnlyMine ? (isLight ? "rgba(25, 103, 210, 0.14)" : "rgba(25, 103, 210, 0.28)") : "transparent",
-                  color: filterOnlyMine ? accentColor : mutedText,
-                  fontWeight: 600,
-                  fontSize: 10,
-                  cursor: "pointer",
-                  flexShrink: 0,
-                }}
-              >
-                <Filter size={10} />
-                <span>Tugas Saya</span>
-              </button>
+              <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
+                <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+                  <Search size={10} style={{ position: "absolute", left: 6, color: mutedText, pointerEvents: "none" }} />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Cari..."
+                    style={{
+                      width: 88,
+                      padding: "2px 6px 2px 20px",
+                      borderRadius: 999,
+                      border: `1px solid ${searchQuery ? accentColor : borderCol}`,
+                      background: inputBg,
+                      color: textColor,
+                      fontSize: 10,
+                      outline: "none",
+                    }}
+                  />
+                </div>
+                <button
+                  onClick={() => setFilterOnlyMine((prev) => !prev)}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 4,
+                    padding: "2px 7px",
+                    borderRadius: 999,
+                    border: `1px solid ${filterOnlyMine ? accentColor : borderCol}`,
+                    background: filterOnlyMine ? (isLight ? "rgba(25, 103, 210, 0.14)" : "rgba(25, 103, 210, 0.28)") : "transparent",
+                    color: filterOnlyMine ? accentColor : mutedText,
+                    fontWeight: 600,
+                    fontSize: 10,
+                    cursor: "pointer",
+                    flexShrink: 0,
+                  }}
+                >
+                  <Filter size={10} />
+                  <span>Tugas Saya</span>
+                </button>
+              </div>
             )}
           </div>
 
