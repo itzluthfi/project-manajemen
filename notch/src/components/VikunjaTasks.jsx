@@ -23,6 +23,10 @@ import {
   Search,
   Edit3,
   Tag,
+  LayoutGrid,
+  List,
+  ImagePlus,
+  UserPlus,
 } from "lucide-react";
 
 export const DEFAULT_URL = "https://pm.akkarya.com";
@@ -137,6 +141,12 @@ export default function VikunjaTasks({
   const [descDraft, setDescDraft] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [viewMode, setViewMode] = useState("list"); // "list" | "kanban" | "calendar"
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState("member");
+  const [inviteMsg, setInviteMsg] = useState("");
+  const fileInputRef = useRef(null);
 
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [liveToast, setLiveToast] = useState(null);
@@ -159,6 +169,8 @@ export default function VikunjaTasks({
     const found = members.find((m) => m.userId === currentUser?.id);
     return found?.role || currentUser?.role || "member";
   }, [members, currentUser]);
+
+  const canManageAdmin = myMemberRole === "owner" || myMemberRole === "admin";
 
   const userDisplay = useMemo(() => {
     const name = currentUser?.name || currentUser?.email || "User";
@@ -448,7 +460,7 @@ export default function VikunjaTasks({
   };
 
   const handleDeleteTask = async () => {
-    if (!selectedTask || detailSaving) return;
+    if (!selectedTask || detailSaving || !canManageAdmin) return;
     if (!confirmDelete) {
       setConfirmDelete(true);
       return;
@@ -466,6 +478,136 @@ export default function VikunjaTasks({
       }
     } finally {
       setDetailSaving(false);
+    }
+  };
+
+  const compressImageForNotch = async (file) => {
+    const compressible = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+    if (!compressible.includes((file.type || "").toLowerCase()) || file.size <= 250 * 1024) {
+      return file;
+    }
+    try {
+      const bitmap = await createImageBitmap(file);
+      try {
+        const scale = Math.min(1, 1920 / Math.max(bitmap.width, bitmap.height));
+        const w = Math.max(1, Math.round(bitmap.width * scale));
+        const h = Math.max(1, Math.round(bitmap.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return file;
+        ctx.drawImage(bitmap, 0, 0, w, h);
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", 0.82));
+        if (!blob || blob.size >= file.size) return file;
+        const baseName = (file.name || "image").replace(/\.[^/.]+$/, "");
+        return new File([blob], `${baseName}.webp`, { type: "image/webp" });
+      } finally {
+        bitmap.close();
+      }
+    } catch {
+      return file;
+    }
+  };
+
+  const handleUploadTaskImage = async (e) => {
+    const rawFile = e.target.files?.[0];
+    e.target.value = "";
+    if (!rawFile || !selectedTask || uploadingImage) return;
+    setUploadingImage(true);
+    setError("");
+    try {
+      const file = await compressImageForNotch(rawFile);
+      const base = url.replace(/\/+$/, "");
+      const contentType = file.type || "image/png";
+      const presignRes = await fetch(`${base}/api/task/image-upload/${selectedTask.id}`, {
+        method: "PUT",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          filename: file.name || "image.png",
+          contentType,
+          size: file.size,
+          surface: "description",
+        }),
+      });
+      if (!presignRes.ok) throw new Error("Gagal menyiapkan upload gambar");
+      const up = await presignRes.json();
+      const putRes = await fetch(up.uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": contentType },
+        body: file,
+      });
+      if (!putRes.ok) throw new Error("Gagal mengunggah gambar ke storage");
+      const finRes = await fetch(`${base}/api/task/image-upload/${selectedTask.id}/finalize`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          key: up.key,
+          filename: file.name || "image.png",
+          contentType,
+          size: file.size,
+          surface: "description",
+        }),
+      });
+      if (!finRes.ok) throw new Error("Gagal menyimpan lampiran gambar");
+      const asset = await finRes.json();
+      if (asset?.url) {
+        const curDesc = selectedTask.description || "";
+        const nextDesc = `${curDesc}${curDesc.trim() ? "\n\n" : ""}![${file.name || "Lampiran"}](${asset.url})`;
+        setSelectedTask((prev) => (prev ? { ...prev, description: nextDesc } : prev));
+        setDescDraft(nextDesc);
+        await updateTaskField({ description: nextDesc });
+      }
+    } catch (err) {
+      setError(err?.message || "Upload gambar gagal");
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const handleMoveTaskStatus = async (task, nextStatus, e) => {
+    e?.stopPropagation();
+    if (!task || task.status === nextStatus) return;
+    setTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, status: nextStatus } : t)));
+    try {
+      const base = url.replace(/\/+$/, "");
+      const res = await fetch(`${base}/api/task/${task.id}`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (!res.ok) fetchAllData({ silent: true });
+    } catch {
+      fetchAllData({ silent: true });
+    }
+  };
+
+  const handleInviteMember = async (e) => {
+    e?.preventDefault();
+    const email = inviteEmail.trim();
+    if (!email || !workspace?.id || !canManageAdmin) return;
+    setInviteMsg("Mengirim undangan...");
+    try {
+      const base = url.replace(/\/+$/, "");
+      const res = await fetch(`${base}/api/auth/organization/invite-member`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          role: inviteRole,
+          organizationId: workspace.id,
+        }),
+      });
+      if (res.ok) {
+        setInviteEmail("");
+        setInviteMsg(`Undangan terkirim ke ${email}`);
+        setTimeout(() => setInviteMsg(""), 4000);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setInviteMsg(data?.message || "Gagal mengirim undangan");
+      }
+    } catch {
+      setInviteMsg("Gagal menghubungi server");
     }
   };
 
@@ -981,27 +1123,29 @@ export default function VikunjaTasks({
 
             {detailSaving && <span style={{ fontSize: 9.5, color: accentColor, fontWeight: 600 }}>Menyimpan...</span>}
 
-            <button
-              onClick={handleDeleteTask}
-              title={confirmDelete ? "Klik lagi untuk konfirmasi hapus task" : "Hapus task"}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 3,
-                padding: "2px 7px",
-                borderRadius: 6,
-                border: `1px solid ${confirmDelete ? "#ef4444" : borderCol}`,
-                background: confirmDelete ? "rgba(239, 68, 68, 0.14)" : surfaceBg,
-                color: confirmDelete ? "#ef4444" : mutedText,
-                fontSize: 10,
-                fontWeight: 600,
-                cursor: "pointer",
-                flexShrink: 0,
-              }}
-            >
-              <Trash2 size={10.5} />
-              {confirmDelete && <span>Hapus?</span>}
-            </button>
+            {canManageAdmin && (
+              <button
+                onClick={handleDeleteTask}
+                title={confirmDelete ? "Klik lagi untuk konfirmasi hapus task" : "Hapus task"}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 3,
+                  padding: "2px 7px",
+                  borderRadius: 6,
+                  border: `1px solid ${confirmDelete ? "#ef4444" : borderCol}`,
+                  background: confirmDelete ? "rgba(239, 68, 68, 0.14)" : surfaceBg,
+                  color: confirmDelete ? "#ef4444" : mutedText,
+                  fontSize: 10,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  flexShrink: 0,
+                }}
+              >
+                <Trash2 size={10.5} />
+                {confirmDelete && <span>Hapus?</span>}
+              </button>
+            )}
           </div>
 
           {/* PIC & Deadline */}
@@ -1165,33 +1309,51 @@ export default function VikunjaTasks({
 
           {/* Isi / Deskripsi Task */}
           <div style={{ display: "flex", flexDirection: "column", gap: 4, borderTop: `1px solid ${borderCol}`, paddingTop: 6 }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
               <span style={{ fontSize: 10, fontWeight: 700, color: mutedText }}>Isi & Checklist Tugas</span>
-              {!isEditingDesc ? (
+              <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleUploadTaskImage}
+                  style={{ display: "none" }}
+                />
                 <button
-                  onClick={() => { setDescDraft(selectedTask.description || ""); setIsEditingDesc(true); }}
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploadingImage}
+                  title="Upload gambar lampiran (otomatis dikompres)"
                   style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "1.5px 7px", borderRadius: 5, border: `1px solid ${borderCol}`, background: surfaceBg, color: textColor, fontSize: 9.5, fontWeight: 600, cursor: "pointer" }}
                 >
-                  <Edit3 size={9.5} />
-                  <span>Edit</span>
+                  <ImagePlus size={9.5} />
+                  <span>{uploadingImage ? "Mengunggah..." : "+ Gambar"}</span>
                 </button>
-              ) : (
-                <div style={{ display: "flex", gap: 4 }}>
+                {!isEditingDesc ? (
                   <button
-                    onClick={saveDescription}
-                    disabled={detailSaving}
-                    style={{ padding: "1.5px 8px", borderRadius: 5, border: "none", background: accentColor, color: "#fff", fontSize: 9.5, fontWeight: 600, cursor: "pointer" }}
+                    onClick={() => { setDescDraft(selectedTask.description || ""); setIsEditingDesc(true); }}
+                    style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "1.5px 7px", borderRadius: 5, border: `1px solid ${borderCol}`, background: surfaceBg, color: textColor, fontSize: 9.5, fontWeight: 600, cursor: "pointer" }}
                   >
-                    Simpan
+                    <Edit3 size={9.5} />
+                    <span>Edit</span>
                   </button>
-                  <button
-                    onClick={() => setIsEditingDesc(false)}
-                    style={{ padding: "1.5px 7px", borderRadius: 5, border: `1px solid ${borderCol}`, background: surfaceBg, color: textColor, fontSize: 9.5, fontWeight: 600, cursor: "pointer" }}
-                  >
-                    Batal
-                  </button>
-                </div>
-              )}
+                ) : (
+                  <div style={{ display: "flex", gap: 4 }}>
+                    <button
+                      onClick={saveDescription}
+                      disabled={detailSaving}
+                      style={{ padding: "1.5px 8px", borderRadius: 5, border: "none", background: accentColor, color: "#fff", fontSize: 9.5, fontWeight: 600, cursor: "pointer" }}
+                    >
+                      Simpan
+                    </button>
+                    <button
+                      onClick={() => setIsEditingDesc(false)}
+                      style={{ padding: "1.5px 7px", borderRadius: 5, border: `1px solid ${borderCol}`, background: surfaceBg, color: textColor, fontSize: 9.5, fontWeight: 600, cursor: "pointer" }}
+                    >
+                      Batal
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
 
             {isEditingDesc ? (
@@ -1401,6 +1563,38 @@ export default function VikunjaTasks({
 
             {selectedFilter !== "teams" && (
               <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
+                <div style={{ display: "inline-flex", alignItems: "center", borderRadius: 999, border: `1px solid ${borderCol}`, background: surfaceBg, padding: 1 }}>
+                  {[
+                    { id: "list", label: "List", icon: <List size={9.5} /> },
+                    { id: "kanban", label: "Kanban", icon: <LayoutGrid size={9.5} /> },
+                    { id: "calendar", label: "Kalender", icon: <Calendar size={9.5} /> },
+                  ].map((vm) => {
+                    const active = viewMode === vm.id;
+                    return (
+                      <button
+                        key={vm.id}
+                        onClick={() => setViewMode(vm.id)}
+                        title={`Tampilan ${vm.label}`}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 3,
+                          padding: "1.5px 6px",
+                          borderRadius: 999,
+                          border: "none",
+                          background: active ? accentColor : "transparent",
+                          color: active ? "#ffffff" : mutedText,
+                          fontSize: 9.5,
+                          fontWeight: active ? 700 : 500,
+                          cursor: "pointer",
+                        }}
+                      >
+                        {vm.icon}
+                        <span>{vm.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
                 <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
                   <Search size={10} style={{ position: "absolute", left: 6, color: mutedText, pointerEvents: "none" }} />
                   <input
@@ -1409,7 +1603,7 @@ export default function VikunjaTasks({
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Cari..."
                     style={{
-                      width: 88,
+                      width: 80,
                       padding: "2px 6px 2px 20px",
                       borderRadius: 999,
                       border: `1px solid ${searchQuery ? accentColor : borderCol}`,
@@ -1445,7 +1639,37 @@ export default function VikunjaTasks({
           </div>
 
           {selectedFilter === "teams" ? (
-            <div style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", gap: 5 }}>
+            <div data-scrollable="true" style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", gap: 7 }}>
+              {canManageAdmin && (
+                <form onSubmit={handleInviteMember} style={{ display: "flex", alignItems: "center", gap: 5, padding: "6px 8px", borderRadius: 8, background: surfaceBg, border: `1px solid ${borderCol}` }}>
+                  <UserPlus size={13} color={accentColor} style={{ flexShrink: 0 }} />
+                  <input
+                    type="email"
+                    value={inviteEmail}
+                    onChange={(e) => setInviteEmail(e.target.value)}
+                    placeholder="Undang anggota via email..."
+                    style={{ flex: 1, minWidth: 0, padding: "3px 7px", borderRadius: 5, border: `1px solid ${borderCol}`, background: inputBg, color: textColor, fontSize: 11, outline: "none" }}
+                  />
+                  <select
+                    value={inviteRole}
+                    onChange={(e) => setInviteRole(e.target.value)}
+                    style={{ padding: "3px 6px", borderRadius: 5, border: `1px solid ${borderCol}`, background: inputBg, color: textColor, fontSize: 10.5, outline: "none" }}
+                  >
+                    <option value="member">Member</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                  <button
+                    type="submit"
+                    disabled={!inviteEmail.trim()}
+                    style={{ padding: "3.5px 9px", borderRadius: 5, border: "none", background: accentColor, color: "#fff", fontSize: 10.5, fontWeight: 600, cursor: "pointer" }}
+                  >
+                    Invite
+                  </button>
+                </form>
+              )}
+              {inviteMsg && (
+                <div style={{ fontSize: 10.5, fontWeight: 600, color: accentColor, padding: "0 4px" }}>{inviteMsg}</div>
+              )}
               <div style={{ fontSize: 10.5, fontWeight: 600, opacity: 0.6, padding: "2px 2px" }}>
                 {workspace?.name || "TIM AKKARYA"} — Klik anggota untuk memfilter tugasnya:
               </div>
@@ -1536,8 +1760,120 @@ export default function VikunjaTasks({
                 <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 4, color: mutedText, fontSize: 11.5 }}>
                   <span>Tidak ada tugas aktif di filter ini.</span>
                 </div>
+              ) : viewMode === "kanban" ? (
+                <div data-scrollable="true" style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 6, flex: 1, minHeight: 0, overflowY: "auto" }}>
+                  {[
+                    { key: "to-do", label: "To Do", color: "#64748b" },
+                    { key: "in-progress", label: "In Progress", color: "#2563eb" },
+                    { key: "in-review", label: "In Review", color: "#d97706" },
+                    { key: "done", label: "Done", color: "#16a34a" },
+                  ].map((col, colIdx, cols) => {
+                    const colTasks = filteredTasks.filter((t) => (t.status || "to-do") === col.key);
+                    return (
+                      <div key={col.key} style={{ display: "flex", flexDirection: "column", gap: 4, background: surfaceBg, borderRadius: 8, padding: 5, border: `1px solid ${borderCol}`, minHeight: 0, overflowY: "auto" }}>
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "1px 3px" }}>
+                          <span style={{ fontSize: 10, fontWeight: 700, color: col.color }}>{col.label}</span>
+                          <span style={{ fontSize: 9.5, fontWeight: 700, color: mutedText }}>{colTasks.length}</span>
+                        </div>
+                        {colTasks.map((t) => {
+                          const pb = getPriorityBadge(t.priority);
+                          const dueDateStr = formatDueDate(t.dueDate);
+                          return (
+                            <div
+                              key={t.id}
+                              data-interactive="true"
+                              onClick={(e) => { e.stopPropagation(); openTaskDetail(t); }}
+                              style={{ padding: "5px 6px", borderRadius: 6, background: cardBg, border: `1px solid ${borderCol}`, cursor: "pointer", display: "flex", flexDirection: "column", gap: 3 }}
+                            >
+                              <div style={{ fontSize: 10.5, fontWeight: 600, lineHeight: 1.25, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+                                {t.title}
+                              </div>
+                              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4 }}>
+                                <span style={{ fontSize: 8.5, fontWeight: 600, padding: "0.5px 4px", borderRadius: 4, background: pb.bg, color: pb.color }}>{pb.label}</span>
+                                <span style={{ fontSize: 8.5, color: mutedText, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                  {t.assigneeName || "Unassigned"}{dueDateStr ? ` · ${dueDateStr}` : ""}
+                                </span>
+                              </div>
+                              <div style={{ display: "flex", justifyContent: "space-between", gap: 4, paddingTop: 1 }}>
+                                <button
+                                  disabled={colIdx === 0}
+                                  onClick={(e) => handleMoveTaskStatus(t, cols[colIdx - 1].key, e)}
+                                  title="Mundurkan status"
+                                  style={{ fontSize: 9, padding: "0 5px", borderRadius: 4, border: `1px solid ${borderCol}`, background: surfaceBg, color: colIdx === 0 ? mutedText : textColor, opacity: colIdx === 0 ? 0.35 : 1, cursor: colIdx === 0 ? "default" : "pointer" }}
+                                >
+                                  ←
+                                </button>
+                                <button
+                                  disabled={colIdx === cols.length - 1}
+                                  onClick={(e) => handleMoveTaskStatus(t, cols[colIdx + 1].key, e)}
+                                  title="Majukan status"
+                                  style={{ fontSize: 9, padding: "0 5px", borderRadius: 4, border: `1px solid ${borderCol}`, background: surfaceBg, color: colIdx === cols.length - 1 ? mutedText : textColor, opacity: colIdx === cols.length - 1 ? 0.35 : 1, cursor: colIdx === cols.length - 1 ? "default" : "pointer" }}
+                                >
+                                  →
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : viewMode === "calendar" ? (
+                <div data-scrollable="true" style={{ display: "flex", flexDirection: "column", gap: 6, overflowY: "auto", flex: 1, minHeight: 0, paddingRight: 2 }}>
+                  {(() => {
+                    const now = new Date();
+                    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                    const overdue = filteredTasks.filter((t) => t.dueDate && t.status !== "done" && new Date(t.dueDate) < todayStart);
+                    const days = Array.from({ length: 7 }, (_, i) => {
+                      const d = new Date(todayStart);
+                      d.setDate(d.getDate() + i);
+                      const key = d.toDateString();
+                      const dayTasks = filteredTasks.filter((t) => t.dueDate && new Date(t.dueDate).toDateString() === key);
+                      const label = i === 0 ? "Hari Ini" : i === 1 ? "Besok" : d.toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short" });
+                      return { key, label, isToday: i === 0, tasks: dayTasks };
+                    });
+                    return (
+                      <>
+                        {overdue.length > 0 && (
+                          <div style={{ padding: "5px 8px", borderRadius: 7, background: "rgba(239, 68, 68, 0.08)", border: "1px solid rgba(239, 68, 68, 0.28)", display: "flex", flexDirection: "column", gap: 3 }}>
+                            <span style={{ fontSize: 10, fontWeight: 700, color: "#ef4444" }}>Terlambat ({overdue.length})</span>
+                            {overdue.map((t) => (
+                              <div key={t.id} data-interactive="true" onClick={(e) => { e.stopPropagation(); openTaskDetail(t); }} style={{ fontSize: 11, fontWeight: 600, cursor: "pointer", display: "flex", justifyContent: "space-between", gap: 8 }}>
+                                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>• {t.title}</span>
+                                <span style={{ fontSize: 9.5, color: mutedText, flexShrink: 0 }}>{formatDueDate(t.dueDate)} · {t.assigneeName || "Unassigned"}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: 5, flex: 1 }}>
+                          {days.map((day) => (
+                            <div key={day.key} style={{ display: "flex", flexDirection: "column", gap: 4, padding: 5, borderRadius: 7, background: day.isToday ? "rgba(25, 103, 210, 0.08)" : surfaceBg, border: `1px solid ${day.isToday ? accentColor : borderCol}` }}>
+                              <span style={{ fontSize: 9.5, fontWeight: 700, color: day.isToday ? accentColor : textColor }}>{day.label}</span>
+                              {day.tasks.length === 0 ? (
+                                <span style={{ fontSize: 9, color: mutedText, opacity: 0.6 }}>Kosong</span>
+                              ) : (
+                                day.tasks.map((t) => (
+                                  <div
+                                    key={t.id}
+                                    data-interactive="true"
+                                    onClick={(e) => { e.stopPropagation(); openTaskDetail(t); }}
+                                    style={{ padding: "4px 5px", borderRadius: 5, background: cardBg, border: `1px solid ${borderCol}`, fontSize: 9.5, fontWeight: 600, cursor: "pointer", opacity: t.status === "done" ? 0.55 : 1 }}
+                                  >
+                                    <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.title}</div>
+                                    <div style={{ fontSize: 8.5, color: mutedText }}>{t.assigneeName || "Unassigned"}</div>
+                                  </div>
+                                ))
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </>
+                    );
+                  })()}
+                </div>
               ) : (
-                <div style={{ display: "flex", flexDirection: "column", gap: 4.5, overflowY: "auto", flex: 1, minHeight: 0, paddingRight: 2 }}>
+                <div data-scrollable="true" style={{ display: "flex", flexDirection: "column", gap: 4.5, overflowY: "auto", flex: 1, minHeight: 0, paddingRight: 2 }}>
                   {filteredTasks.map((t) => {
                     const meta = getProjectMeta(t.projectName);
                     const pb = getPriorityBadge(t.priority);

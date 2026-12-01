@@ -31,6 +31,61 @@ export function getImageAltText(filename: string) {
     .trim();
 }
 
+const MAX_COMPRESS_DIMENSION = 1920;
+const COMPRESS_THRESHOLD_BYTES = 250 * 1024;
+const COMPRESS_QUALITY = 0.82;
+const compressibleMimeTypes = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+]);
+
+async function compressImageIfNeeded(file: File): Promise<File> {
+  const mime = file.type.toLowerCase();
+  if (
+    !compressibleMimeTypes.has(mime) ||
+    file.size <= COMPRESS_THRESHOLD_BYTES ||
+    typeof document === "undefined" ||
+    typeof createImageBitmap !== "function"
+  ) {
+    return file;
+  }
+
+  try {
+    const bitmap = await createImageBitmap(file);
+    try {
+      const scale = Math.min(
+        1,
+        MAX_COMPRESS_DIMENSION / Math.max(bitmap.width, bitmap.height),
+      );
+      const targetW = Math.max(1, Math.round(bitmap.width * scale));
+      const targetH = Math.max(1, Math.round(bitmap.height * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return file;
+      ctx.drawImage(bitmap, 0, 0, targetW, targetH);
+
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, "image/webp", COMPRESS_QUALITY),
+      );
+      if (!blob || blob.size >= file.size) return file;
+
+      const baseName = (file.name || "image").replace(/\.[^/.]+$/, "");
+      return new File([blob], `${baseName}.webp`, {
+        type: "image/webp",
+        lastModified: Date.now(),
+      });
+    } finally {
+      bitmap.close();
+    }
+  } catch {
+    return file;
+  }
+}
+
 export async function uploadTaskImage({
   taskId,
   surface,
@@ -46,20 +101,21 @@ export async function uploadTaskImage({
     }
   }
 
-  const contentType = file.type || "application/octet-stream";
+  const processedFile = await compressImageIfNeeded(file);
+  const contentType = processedFile.type || "application/octet-stream";
 
   const upload = await createImageUpload({
     taskId,
-    filename: file.name || "image",
+    filename: processedFile.name || "image",
     contentType,
-    size: file.size,
+    size: processedFile.size,
     surface,
   });
 
   const response = await fetch(upload.uploadUrl, {
     method: "PUT",
     headers: upload.headers,
-    body: file,
+    body: processedFile,
   });
 
   if (!response.ok) {
@@ -69,18 +125,18 @@ export async function uploadTaskImage({
   const asset = await finalizeImageUpload({
     taskId,
     key: upload.key,
-    filename: file.name || "image",
+    filename: processedFile.name || "image",
     contentType,
-    size: file.size,
+    size: processedFile.size,
     surface,
   });
 
   return {
     url: asset.url,
-    alt: getImageAltText(file.name || "image"),
-    filename: file.name || "file",
-    kind: isSupportedImageFile(file) ? "image" : "attachment",
+    alt: getImageAltText(processedFile.name || "image"),
+    filename: processedFile.name || "file",
+    kind: isSupportedImageFile(processedFile) ? "image" : "attachment",
     mimeType: contentType,
-    size: file.size,
+    size: processedFile.size,
   };
 }
