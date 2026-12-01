@@ -5134,6 +5134,9 @@ export default function Island() {
     let unsubCursorOutside = null;
     if (window.electronAPI?.onIslandCursorOutside) {
       unsubCursorOutside = window.electronAPI.onIslandCursorOutside(() => {
+        if (isPinnedOpenRef.current) {
+          return;
+        }
         if (isDraggingRef.current || isShelfDragOutActiveRef.current || isExternalFileDragRef.current) {
           return;
         }
@@ -5188,6 +5191,7 @@ export default function Island() {
       setAlbumRotation({ x: 0, y: 0 });
 
       setTimeout(() => {
+        if (isPinnedOpenRef.current) return;
         if (!isHovered && !isExternalFileDragRef.current && !isShelfDragOutActiveRef.current) {
           const activeTag = document.activeElement?.tagName;
           const isLauncher = currentTab === 14;
@@ -5209,6 +5213,7 @@ export default function Island() {
   }, [isHovered, standbyBorderEnabled, largeStandbyEnabled, currentTab]);
 
   useEffect(() => {
+    if (isPinnedOpenRef.current) return;
     if (!isDragging && !isHovered && !isExternalFileDragRef.current && !isShelfDragOutActiveRef.current) {
       const activeTag = document.activeElement?.tagName;
       const isLauncher = currentTab === 14;
