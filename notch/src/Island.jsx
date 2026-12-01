@@ -3674,7 +3674,7 @@ export default function Island() {
   const width = isAnyBanner
     ? ((isPrayerBanner || isVikunjaBanner || isUpdateBanner) ? 320 : 300)
     : mode === "large"
-      ? (currentTab === 18 ? 780 : (currentTab === 3 ? 640 : (currentTab === 14 ? 885 : (currentTab === 9 ? 620 : (currentTab === 12 || currentTab === 15 ? 590 : (currentTab === 16 || currentTab === 17 ? 560 : (currentTab === 2 ? 560 : (currentTab === 1 ? 555 : 540))))))))
+      ? (currentTab === 18 ? 780 : (currentTab === 3 ? 640 : (currentTab === 14 ? 885 : (currentTab === 9 ? 760 : (currentTab === 12 || currentTab === 15 ? 590 : (currentTab === 16 || currentTab === 17 ? 560 : (currentTab === 2 ? 560 : (currentTab === 1 ? 555 : 540))))))))
       : (mode === "quick" && isPlaying && !alert && !chargingAlert && !bluetoothAlert && !cameraAlert && !microphoneAlert && !volumeAlert && !keyLockAlert && !usbAlert && !notificationAlert && !prayerAlert && !vikunjaAlert && !isUpdateBanner)
         ? nowPlayingWidth
         : (mode === "quick" || alert || chargingAlert || bluetoothAlert || cameraAlert || microphoneAlert || volumeAlert || keyLockAlert || usbAlert || notificationAlert || prayerAlert || vikunjaAlert || isUpdateBanner)
@@ -3685,7 +3685,7 @@ export default function Island() {
   const height = isAnyBanner
     ? 46
     : mode === "large"
-      ? (currentTab === 18 ? 450 : (currentTab === 3 ? 235 : (currentTab === 14 ? 305 : (currentTab === 9 ? 248 : (currentTab === 15 ? 212 : (currentTab === 16 || currentTab === 17 ? 202 : (currentTab === 12 ? 202 : (currentTab === 1 ? 188 : 172))))))))
+      ? (currentTab === 18 ? 450 : (currentTab === 3 ? 235 : (currentTab === 14 ? 305 : (currentTab === 9 ? 420 : (currentTab === 15 ? 212 : (currentTab === 16 || currentTab === 17 ? 202 : (currentTab === 12 ? 202 : (currentTab === 1 ? 188 : 172))))))))
       : 40;
 
   useEffect(() => {
