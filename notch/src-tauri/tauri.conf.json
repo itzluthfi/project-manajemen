@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "AKKarya Project",
-  "version": "6.1.2",
-  "identifier": "com.neosparkx.quickpill",
+  "productName": "pm.akkarya",
+  "version": "1.0.0",
+  "identifier": "com.akkarya.pm",
   "build": {
     "beforeDevCommand": "npx vite",
     "devUrl": "http://127.0.0.1:5173",
@@ -14,7 +14,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Quick Pill",
+        "title": "pm.akkarya",
         "width": 960,
         "height": 520,
         "x": 0,
@@ -46,7 +46,7 @@
     "active": true,
     "targets": ["nsis", "appimage", "deb", "rpm"],
     "publisher": "AKKarya",
-    "homepage": "https://project-manajement.sir-l.web.id",
+    "homepage": "https://pm.akkarya.com",
     "copyright": "Copyright (c) 2026 AKKarya",
     "license": "MIT",
     "shortDescription": "AKKarya Project Management Desktop Notch",

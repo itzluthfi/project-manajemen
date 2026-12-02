@@ -1,8 +1,8 @@
 {
-  "name": "quick-pill",
-  "productName": "AKKarya Project",
-  "version": "6.1.2",
-  "description": "A Dynamic Island for Windows & Linux",
+  "name": "pm-akkarya",
+  "productName": "pm.akkarya",
+  "version": "1.0.0",
+  "description": "AKKarya Project Management Desktop Notch",
   "scripts": {
     "dev": "tauri dev",
     "start": "tauri dev",

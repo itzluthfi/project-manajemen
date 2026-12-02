@@ -2,10 +2,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallba
 import { motion, AnimatePresence } from "framer-motion";
 import { Camera, Mic, SkipBackIcon, Play, Pause, SkipForwardIcon, Music, Headphones, Zap, Settings, Sun, Cloud, Trash2, ChevronRight, ChevronLeft, Check, X, CloudRain, CloudSnow, CloudLightning, CloudSun, Moon, Eye, EyeOff, GripVertical, List, Search, Star, Calendar as CalendarIcon, Bell, BellOff, AlarmClock, Timer, Activity, Clock, Volume2, VolumeX, Wind, Droplets, Usb, Download, RefreshCw, Sparkles, AlertCircle, CheckCircle2, SlidersHorizontal, Palette, Compass, Layers, Quote, Copy, Shuffle, BatteryCharging, Battery, ArrowDown, ArrowUp, FolderOpen, RotateCcw, FileText, CheckCircle, Upload, Film, Package, Phone, PhoneCall, PhoneIncoming, Send, MessageSquare, ExternalLink, Undo, ChevronDown, ChevronUp, BellRing, Keyboard, Inbox } from "lucide-react";
 import "./App.css";
-import AppLauncher from "./components/AppLauncher";
-import QuickNotes from "./components/QuickNotes";
 import Shelf, { extractFilePathsFromDataTransfer } from "./components/Shelf";
-import Prayer from "./components/Prayer";
 import VikunjaTasks, {
   DEFAULT_URL as VIKUNJA_DEFAULT_URL,
   subscribeVikunjaRealtime,
@@ -1484,43 +1481,17 @@ function cleanBluetoothDeviceName(rawName) {
 }
 
 const TABS = [
-  { id: 0, name: "Browser Search", icon: (color) => <Search size={16} color={color} /> },
-  { id: 1, name: "Weather", icon: (color) => <CloudSun size={16} color={color} /> },
-  { id: 2, name: "Overview", icon: (color) => <Sun size={16} color={color} /> },
-  { id: 12, name: "Audio Mixer", icon: (color) => <SlidersHorizontal size={16} color={color} /> },
-  { id: 14, name: "App Launcher", icon: (color) => <Compass size={16} color={color} /> },
-  { id: 15, name: "Quick Notes", icon: (color) => <FileText size={16} color={color} /> },
-  { id: 16, name: "Shelf", icon: (color) => <Inbox size={16} color={color} /> },
-  { id: 17, name: "Prayer", icon: (color) => <Moon size={16} color={color} /> },
   { id: 18, name: "AKKarya", icon: (color) => <Layers size={16} color={color} /> },
-  { id: 3, name: "Now Playing", icon: (color) => <Music size={16} color={color} /> },
-  { id: 4, name: "Calendar", icon: (color) => <CalendarIcon size={16} color={color} /> },
-  { id: 5, name: "Notifications", icon: (color) => <Bell size={16} color={color} /> },
-  { id: 6, name: "Game / Stats", icon: (color) => <Activity size={16} color={color} /> },
-  { id: 7, name: "Clipboard", icon: (color) => <List size={16} color={color} /> },
-  { id: 8, name: "Tasks", icon: (color) => <Check size={16} color={color} /> },
-  { id: 10, name: "Timer", icon: (color) => <Timer size={16} color={color} /> },
+  { id: 3, name: "Musik", icon: (color) => <Music size={16} color={color} /> },
+  { id: 16, name: "Shelf", icon: (color) => <Inbox size={16} color={color} /> },
   { id: 9, name: "Settings", icon: (color) => <Settings size={16} color={color} /> },
 ];
 
 const DEFAULT_TAB_SHORTCUTS = {
-  0: "Alt+B",   // Browser Search
-  1: "Alt+W",   // Weather
-  2: "Alt+O",   // Overview
-  12: "Alt+A",  // Audio Mixer
-  14: "Alt+L",  // App Launcher
-  15: "Alt+Q",  // Quick Notes
-  16: "Alt+F",  // Shelf
-  17: "Alt+P",  // Prayer
   18: "Ctrl+Shift+A",  // AKKarya Project Hub
-  3: "Alt+M",   // Now Playing
-  4: "Alt+C",   // Calendar
-  5: "Alt+N",   // Notifications
-  6: "Alt+G",   // Game / Stats
-  7: "Alt+V",   // Clipboard
-  8: "Alt+T",   // Tasks
-  10: "Alt+R",  // Timer
-  9: "Alt+S"    // Settings
+  3: "Alt+M",          // Musik
+  16: "Alt+F",         // Shelf
+  9: "Alt+S"           // Settings
 };
 
 const WaveformScrubber = ({ position = 0, duration = 0, isPlaying = false, onSeek, accentColor = "#ff2d55" }) => {
@@ -2369,12 +2340,12 @@ export default function Island() {
     }
   });
   const [defaultTabId, setDefaultTabId] = useState(() => {
-    const saved = localStorage.getItem("default-tab");
-    if (!saved || saved === "2") {
+    const saved = Number(localStorage.getItem("default-tab"));
+    if (![18, 3, 16, 9].includes(saved)) {
       localStorage.setItem("default-tab", "18");
       return 18;
     }
-    return Number(saved);
+    return saved;
   });
 
   const moveTabOrder = (fromIdx, toIdx) => {
@@ -3689,9 +3660,7 @@ export default function Island() {
       : 40;
 
   useEffect(() => {
-    if (window.electronAPI?.platform === 'win32') {
-      window.electronAPI?.buildAppCache?.();
-    }
+    // App Launcher disabled for lightweight pm.akkarya mode
   }, []);
 
   useEffect(() => {
@@ -4070,11 +4039,9 @@ export default function Island() {
       }
     };
 
-    getWeather();
-    const interval = setInterval(getWeather, 600000); // 10 mins
+    // Weather polling disabled for lightweight pm.akkarya mode
     return () => {
       isCancelled = true;
-      clearInterval(interval);
     };
   }, [weatherLocation, weatherUnit]);
 
@@ -7724,40 +7691,6 @@ export default function Island() {
               );
             })()}
 
-            {/* Quick App Launcher & Workspace Switcher */}
-            {currentTab === 14 && (
-              <ErrorBoundary tabName="App Launcher" onGoHome={() => setTabState([2, -1])}>
-                <AppLauncher
-                  textColor={textColor}
-                  accentColor="#38bdf8"
-                  isOpen={mode === "large"}
-                  onClose={() => setMode("still")}
-                />
-              </ErrorBoundary>
-            )}
-
-            {/* Quick Notes & Contextual Capture */}
-            {currentTab === 15 && (
-              <ErrorBoundary tabName="Quick Notes" onGoHome={() => setTabState([18, -1])}>
-                <QuickNotes
-                  textColor={textColor}
-                  isLight={isLightTheme}
-                  accentColor="#10b981"
-                  onTaskCreated={(task) => {
-                    const taskTitle = typeof task === "string" ? task : (task?.title || task?.text || task?.name || "Untitled Task");
-                    setTasks(prev => {
-                      const list = Array.isArray(prev) ? prev : [];
-                      const updated = [taskTitle, ...list];
-                      try {
-                        localStorage.setItem("tasks", JSON.stringify(updated));
-                      } catch (_) {}
-                      return updated;
-                    });
-                  }}
-                />
-              </ErrorBoundary>
-            )}
-
             {/* Shelf - Session File Stash */}
             {currentTab === 16 && (
               <ErrorBoundary tabName="Shelf" onGoHome={() => setTabState([18, -1])}>
@@ -7765,19 +7698,7 @@ export default function Island() {
               </ErrorBoundary>
             )}
 
-            {/* Prayer - Islamic Prayer Times & Celestial Arc */}
-            {currentTab === 17 && (
-              <ErrorBoundary tabName="Prayer" onGoHome={() => setTabState([18, -1])}>
-                <Prayer
-                  accentColor="#38bdf8"
-                  textColor={textColor}
-                  isLight={isLightTheme}
-                  locationName={localStorage.getItem("location") || weatherLocation || "Rangpur"}
-                />
-              </ErrorBoundary>
-            )}
-
-            {/* Vikunja - Self-Hosted Project Management Tasks */}
+            {/* AKKarya - Self-Hosted Project Management */}
             {currentTab === 18 && (
               <ErrorBoundary tabName="AKKarya" onGoHome={() => setTabState([18, -1])}>
                 <VikunjaTasks accentColor="#1967d2" textColor={textColor} isLight={isLightTheme} />
@@ -10908,7 +10829,6 @@ export default function Island() {
               { id: 18, label: "AKKarya", icon: <Layers size={11} /> },
               ...(isMusicActive ? [{ id: 3, label: "Musik", icon: <Music size={11} /> }] : []),
               { id: 16, label: "Shelf", icon: <Inbox size={11} /> },
-              { id: 15, label: "Notes", icon: <FileText size={11} /> },
               { id: 9, label: "Settings", icon: <Settings size={11} /> },
             ].map((item) => {
               const isActive = currentTab === item.id;
