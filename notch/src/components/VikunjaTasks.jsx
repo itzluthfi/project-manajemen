@@ -33,6 +33,11 @@ import {
   FolderKanban,
   Radar,
   Briefcase,
+  Home,
+  Clock,
+  Play,
+  Square,
+  History,
 } from "lucide-react";
 
 export const DEFAULT_URL = "https://pm.akkarya.com";
@@ -210,6 +215,10 @@ export default function VikunjaTasks({
   // Task Detail & Edit View State
   const [selectedTask, setSelectedTask] = useState(null);
   const [taskComments, setTaskComments] = useState([]);
+  const [taskActivities, setTaskActivities] = useState([]);
+  const [taskTimeEntries, setTaskTimeEntries] = useState([]);
+  const [detailBottomTab, setDetailBottomTab] = useState("comments");
+  const [timerNow, setTimerNow] = useState(() => Date.now());
   const [newComment, setNewComment] = useState("");
   const [detailSaving, setDetailSaving] = useState(false);
   const [workspaceLabels, setWorkspaceLabels] = useState([]);
@@ -219,7 +228,11 @@ export default function VikunjaTasks({
   const [descDraft, setDescDraft] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [viewMode, setViewMode] = useState("list"); // "list" | "kanban" | "calendar"
+  const [viewMode, setViewMode] = useState("list"); // "home" | "list" | "kanban" | "calendar"
+  const [draggedTaskId, setDraggedTaskId] = useState(null);
+  const [dragOverCol, setDragOverCol] = useState(null);
+  const [isAddingProject, setIsAddingProject] = useState(false);
+  const [newProjectName, setNewProjectName] = useState("");
   const [uploadingImage, setUploadingImage] = useState(false);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState("member");
@@ -451,7 +464,9 @@ export default function VikunjaTasks({
   const openTaskDetail = async (task) => {
     setSelectedTask(task);
     setTaskComments([]);
-    setTaskLabels([]);
+    setTaskActivities([]);
+    setTaskTimeEntries([]);
+    setDetailBottomTab("comments");
     setNewComment("");
     setIsEditingDesc(false);
     setDescDraft(task.description || "");
@@ -460,10 +475,11 @@ export default function VikunjaTasks({
     try {
       const base = url.replace(/\/+$/, "");
       const headers = { Authorization: `Bearer ${token}` };
-      const [detailRes, actRes, lblRes] = await Promise.all([
+      const [detailRes, actRes, lblRes, timeRes] = await Promise.all([
         fetch(`${base}/api/task/${task.id}`, { headers }),
         fetch(`${base}/api/activity/${task.id}`, { headers }),
         fetch(`${base}/api/label/task/${task.id}`, { headers }),
+        fetch(`${base}/api/time-entry/task/${task.id}`, { headers }),
       ]);
       if (detailRes.ok) {
         const full = await detailRes.json();
@@ -474,12 +490,106 @@ export default function VikunjaTasks({
       }
       if (actRes.ok) {
         const data = await actRes.json();
-        const comments = (Array.isArray(data) ? data : []).filter((a) => a.type === "comment");
-        setTaskComments(comments);
+        const arr = Array.isArray(data) ? data : [];
+        setTaskComments(arr.filter((a) => a.type === "comment"));
+        setTaskActivities(arr.filter((a) => a.type !== "comment"));
       }
       if (lblRes.ok) {
         const lbls = await lblRes.json();
         if (Array.isArray(lbls)) setTaskLabels(lbls);
+      }
+      if (timeRes.ok) {
+        const entries = await timeRes.json();
+        if (Array.isArray(entries)) setTaskTimeEntries(entries);
+      }
+    } catch {}
+  };
+
+  const activeTimeEntry = useMemo(
+    () => taskTimeEntries.find((e) => !e.endTime),
+    [taskTimeEntries],
+  );
+
+  useEffect(() => {
+    if (!activeTimeEntry) return;
+    const iv = setInterval(() => setTimerNow(Date.now()), 1000);
+    return () => clearInterval(iv);
+  }, [activeTimeEntry]);
+
+  const totalLoggedSeconds = useMemo(() => {
+    return taskTimeEntries.reduce((acc, e) => {
+      if (typeof e.duration === "number" && e.duration > 0) return acc + e.duration;
+      if (e.startTime) {
+        const end = e.endTime ? new Date(e.endTime).getTime() : timerNow;
+        return acc + Math.max(0, Math.floor((end - new Date(e.startTime).getTime()) / 1000));
+      }
+      return acc;
+    }, 0);
+  }, [taskTimeEntries, timerNow]);
+
+  const formatTimerDur = (sec) => {
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    if (h > 0) return `${h}j ${m}m`;
+    if (m > 0) return `${m}m ${String(s).padStart(2, "0")}d`;
+    return `${s}d`;
+  };
+
+  const handleToggleTimer = async () => {
+    if (!selectedTask || detailSaving) return;
+    setDetailSaving(true);
+    const base = url.replace(/\/+$/, "");
+    const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+    try {
+      if (activeTimeEntry) {
+        const res = await fetch(`${base}/api/time-entry/${activeTimeEntry.id}`, {
+          method: "PUT",
+          headers,
+          body: JSON.stringify({
+            startTime: activeTimeEntry.startTime,
+            endTime: new Date().toISOString(),
+          }),
+        });
+        if (res.ok) {
+          const updated = await res.json();
+          setTaskTimeEntries((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+        }
+      } else {
+        const res = await fetch(`${base}/api/time-entry`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            taskId: selectedTask.id,
+            startTime: new Date().toISOString(),
+          }),
+        });
+        if (res.ok) {
+          const created = await res.json();
+          setTaskTimeEntries((prev) => [created, ...prev]);
+        }
+      }
+    } finally {
+      setDetailSaving(false);
+    }
+  };
+
+  const handleCreateProject = async (e) => {
+    e?.preventDefault();
+    const name = newProjectName.trim();
+    if (!name || !workspace?.id || !canManageAdmin) return;
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || `proj-${Date.now()}`;
+    try {
+      const base = url.replace(/\/+$/, "");
+      const res = await fetch(`${base}/api/project`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ name, slug, icon: "FolderKanban", workspaceId: workspace.id, isPublic: false }),
+      });
+      if (res.ok) {
+        setNewProjectName("");
+        setIsAddingProject(false);
+        await fetchAllData({ silent: true });
       }
     } catch {}
   };
@@ -1321,45 +1431,76 @@ export default function VikunjaTasks({
             </div>
           </div>
 
-          {/* Labels */}
-          <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
-            <span style={{ fontSize: 10, fontWeight: 700, color: mutedText, display: "inline-flex", alignItems: "center", gap: 3 }}>
-              <Tag size={10} />
-              <span>Label:</span>
-            </span>
-            {taskLabels.map((lbl) => (
-              <span
-                key={lbl.id}
-                onClick={() => toggleTaskLabel(lbl.id)}
-                title="Klik untuk lepas label"
+          {/* Labels & Time Tracking */}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap", flex: 1 }}>
+              <span style={{ fontSize: 10, fontWeight: 700, color: mutedText, display: "inline-flex", alignItems: "center", gap: 3 }}>
+                <Tag size={10} />
+                <span>Label:</span>
+              </span>
+              {taskLabels.map((lbl) => (
+                <span
+                  key={lbl.id}
+                  onClick={() => toggleTaskLabel(lbl.id)}
+                  title="Klik untuk lepas label"
+                  style={{
+                    padding: "1.5px 7px",
+                    borderRadius: 999,
+                    fontSize: 9.5,
+                    fontWeight: 700,
+                    background: `${lbl.color || "#64748b"}22`,
+                    color: lbl.color || textColor,
+                    border: `1px solid ${lbl.color || borderCol}55`,
+                    cursor: "pointer",
+                  }}
+                >
+                  {lbl.name} ×
+                </span>
+              ))}
+              <button
+                onClick={() => setShowLabelPicker((p) => !p)}
                 style={{
                   padding: "1.5px 7px",
                   borderRadius: 999,
                   fontSize: 9.5,
-                  fontWeight: 700,
-                  background: `${lbl.color || "#64748b"}22`,
-                  color: lbl.color || textColor,
-                  border: `1px solid ${lbl.color || borderCol}55`,
+                  fontWeight: 600,
+                  background: surfaceBg,
+                  color: mutedText,
+                  border: `1px dashed ${borderCol}`,
                   cursor: "pointer",
                 }}
               >
-                {lbl.name} ×
-              </span>
-            ))}
+                {showLabelPicker ? "Tutup" : "+ Label"}
+              </button>
+            </div>
+
             <button
-              onClick={() => setShowLabelPicker((p) => !p)}
+              onClick={handleToggleTimer}
+              disabled={detailSaving}
+              title={activeTimeEntry ? "Hentikan timer kerja" : "Mulai timer kerja"}
               style={{
-                padding: "1.5px 7px",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 4,
+                padding: "2px 8px",
                 borderRadius: 999,
-                fontSize: 9.5,
+                border: `1px solid ${activeTimeEntry ? "#ef4444" : borderCol}`,
+                background: activeTimeEntry ? "rgba(239, 68, 68, 0.12)" : surfaceBg,
+                color: activeTimeEntry ? "#ef4444" : textColor,
+                fontSize: 10,
                 fontWeight: 600,
-                background: surfaceBg,
-                color: mutedText,
-                border: `1px dashed ${borderCol}`,
                 cursor: "pointer",
+                flexShrink: 0,
               }}
             >
-              {showLabelPicker ? "Tutup" : "+ Label"}
+              {activeTimeEntry ? <Square size={9.5} fill="#ef4444" /> : <Play size={9.5} />}
+              <Clock size={9.5} />
+              <span>{activeTimeEntry ? "Stop" : "Timer"}</span>
+              {totalLoggedSeconds > 0 && (
+                <span style={{ opacity: 0.75, fontVariantNumeric: "tabular-nums" }}>
+                  ({formatTimerDur(totalLoggedSeconds)})
+                </span>
+              )}
             </button>
           </div>
           {showLabelPicker && workspaceLabels.length > 0 && (
@@ -1536,40 +1677,101 @@ export default function VikunjaTasks({
             )}
           </div>
 
-          {/* Comments */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 4, flex: 1, minHeight: 0, borderTop: `1px solid ${borderCol}`, paddingTop: 5 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 10, fontWeight: 700, color: mutedText }}>
-              <MessageSquare size={10} />
-              <span>Komentar ({taskComments.length})</span>
-            </div>
-            <div style={{ flex: 1, minHeight: 32, maxHeight: 65, overflowY: "auto", display: "flex", flexDirection: "column", gap: 3 }}>
-              {taskComments.length === 0 ? (
-                <span style={{ fontSize: 10, color: mutedText, fontStyle: "italic" }}>Belum ada komentar.</span>
-              ) : (
-                taskComments.map((c) => (
-                  <div key={c.id} style={{ fontSize: 10.5, padding: "3px 6px", borderRadius: 5, background: surfaceBg }}>
-                    <b style={{ color: accentColor }}>{c.userName || "Tim"}:</b> <span>{c.content}</span>
-                  </div>
-                ))
-              )}
-            </div>
-            <form onSubmit={handleAddComment} style={{ display: "flex", gap: 5 }}>
-              <input
-                type="text"
-                value={newComment}
-                onChange={(e) => setNewComment(e.target.value)}
-                placeholder="Tulis komentar tugas..."
-                style={{ flex: 1, minWidth: 0, padding: "4px 8px", borderRadius: 6, border: `1px solid ${borderCol}`, background: inputBg, color: textColor, fontSize: 11, outline: "none" }}
-              />
+          {/* Comments & Activity Log */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 5, flex: 1, minHeight: 0, borderTop: `1px solid ${borderCol}`, paddingTop: 6 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
               <button
-                type="submit"
-                disabled={!newComment.trim() || detailSaving}
-                style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "4px 10px", borderRadius: 6, border: "none", background: accentColor, color: "#ffffff", fontSize: 10.5, fontWeight: 600, cursor: "pointer" }}
+                onClick={() => setDetailBottomTab("comments")}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                  padding: "2px 8px",
+                  borderRadius: 999,
+                  border: `1px solid ${detailBottomTab === "comments" ? accentColor : "transparent"}`,
+                  background: detailBottomTab === "comments" ? "rgba(25, 103, 210, 0.12)" : surfaceBg,
+                  color: detailBottomTab === "comments" ? accentColor : mutedText,
+                  fontSize: 10,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
               >
-                <Send size={10} />
-                <span>Kirim</span>
+                <MessageSquare size={10} />
+                <span>Komentar ({taskComments.length})</span>
               </button>
-            </form>
+              <button
+                onClick={() => setDetailBottomTab("activity")}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                  padding: "2px 8px",
+                  borderRadius: 999,
+                  border: `1px solid ${detailBottomTab === "activity" ? accentColor : "transparent"}`,
+                  background: detailBottomTab === "activity" ? "rgba(25, 103, 210, 0.12)" : surfaceBg,
+                  color: detailBottomTab === "activity" ? accentColor : mutedText,
+                  fontSize: 10,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                <History size={10} />
+                <span>Riwayat ({taskActivities.length})</span>
+              </button>
+            </div>
+
+            {detailBottomTab === "comments" ? (
+              <>
+                <div style={{ flex: 1, minHeight: 36, maxHeight: 80, overflowY: "auto", display: "flex", flexDirection: "column", gap: 3 }}>
+                  {taskComments.length === 0 ? (
+                    <span style={{ fontSize: 10, color: mutedText, fontStyle: "italic" }}>Belum ada komentar.</span>
+                  ) : (
+                    taskComments.map((c) => (
+                      <div key={c.id} style={{ fontSize: 10.5, padding: "3px 6px", borderRadius: 5, background: surfaceBg }}>
+                        <b style={{ color: accentColor }}>{c.userName || "Tim"}:</b> <span>{c.content}</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+                <form onSubmit={handleAddComment} style={{ display: "flex", gap: 5 }}>
+                  <input
+                    type="text"
+                    value={newComment}
+                    onChange={(e) => setNewComment(e.target.value)}
+                    placeholder="Tulis komentar tugas..."
+                    style={{ flex: 1, minWidth: 0, padding: "4px 8px", borderRadius: 6, border: `1px solid ${borderCol}`, background: inputBg, color: textColor, fontSize: 11, outline: "none" }}
+                  />
+                  <button
+                    type="submit"
+                    disabled={!newComment.trim() || detailSaving}
+                    style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "4px 10px", borderRadius: 6, border: "none", background: accentColor, color: "#ffffff", fontSize: 10.5, fontWeight: 600, cursor: "pointer" }}
+                  >
+                    <Send size={10} />
+                    <span>Kirim</span>
+                  </button>
+                </form>
+              </>
+            ) : (
+              <div style={{ flex: 1, minHeight: 48, maxHeight: 110, overflowY: "auto", display: "flex", flexDirection: "column", gap: 3 }}>
+                {taskActivities.length === 0 ? (
+                  <span style={{ fontSize: 10, color: mutedText, fontStyle: "italic" }}>Belum ada riwayat perubahan.</span>
+                ) : (
+                  taskActivities.map((act) => (
+                    <div key={act.id} style={{ fontSize: 10, padding: "3px 6px", borderRadius: 5, background: surfaceBg, display: "flex", justifyContent: "space-between", gap: 8 }}>
+                      <span>
+                        <b style={{ color: textColor }}>{act.userName || "Sistem"}</b>{" "}
+                        <span style={{ color: mutedText }}>{act.content || act.type}</span>
+                      </span>
+                      {act.createdAt && (
+                        <span style={{ fontSize: 9, color: mutedText, flexShrink: 0 }}>
+                          {new Date(act.createdAt).toLocaleDateString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                        </span>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
           </div>
         </div>
       ) : (
@@ -1650,6 +1852,7 @@ export default function VikunjaTasks({
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
                 <div style={{ display: "inline-flex", alignItems: "center", borderRadius: 999, border: `1px solid ${borderCol}`, background: surfaceBg, padding: 1 }}>
                   {[
+                    { id: "home", label: "Home", icon: <Home size={9.5} /> },
                     { id: "list", label: "List", icon: <List size={9.5} /> },
                     { id: "kanban", label: "Kanban", icon: <LayoutGrid size={9.5} /> },
                     { id: "calendar", label: "Kalender", icon: <Calendar size={9.5} /> },
@@ -1843,7 +2046,150 @@ export default function VikunjaTasks({
                 </div>
               )}
 
-              {filteredTasks.length === 0 ? (
+              {viewMode === "home" ? (
+                <div data-scrollable="true" style={{ display: "flex", flexDirection: "column", gap: 8, overflowY: "auto", flex: 1, minHeight: 0, paddingRight: 2 }}>
+                  {(() => {
+                    const hour = new Date().getHours();
+                    const greet = hour < 11 ? "Selamat Pagi" : hour < 15 ? "Selamat Siang" : hour < 18 ? "Selamat Sore" : "Selamat Malam";
+                    const myActive = tasks.filter((t) => t.userId === currentUser?.id && t.status !== "done");
+                    const now = new Date();
+                    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                    const tomorrowEnd = new Date(todayStart);
+                    tomorrowEnd.setDate(tomorrowEnd.getDate() + 2);
+                    const dueSoon = tasks.filter((t) => t.dueDate && t.status !== "done" && new Date(t.dueDate) < tomorrowEnd);
+                    const doneCount = tasks.filter((t) => t.status === "done").length;
+                    const donePct = tasks.length > 0 ? Math.round((doneCount / tasks.length) * 100) : 0;
+
+                    return (
+                      <>
+                        {/* Greeting & KPI Strip */}
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", padding: "6px 10px", borderRadius: 8, background: cardBg, border: `1px solid ${borderCol}` }}>
+                          <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
+                            <span style={{ fontSize: 12.5, fontWeight: 700 }}>{greet}, {userDisplay.name}</span>
+                            <span style={{ fontSize: 10, color: mutedText }}>
+                              {canManageAdmin ? "Ringkasan Workspace & Tim (Akses Admin/Owner)" : "Ringkasan Tugas Pribadi Anda"}
+                            </span>
+                          </div>
+                          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                            <button
+                              onClick={() => { setFilterOnlyMine(true); setViewMode("list"); }}
+                              style={{ padding: "4px 9px", borderRadius: 7, border: `1px solid ${borderCol}`, background: surfaceBg, color: textColor, fontSize: 10.5, cursor: "pointer" }}
+                            >
+                              <b style={{ color: accentColor }}>{myActive.length}</b> Tugas Saya
+                            </button>
+                            <button
+                              onClick={() => setViewMode("calendar")}
+                              style={{ padding: "4px 9px", borderRadius: 7, border: `1px solid ${dueSoon.length > 0 ? "rgba(239,68,68,0.35)" : borderCol}`, background: dueSoon.length > 0 ? "rgba(239,68,68,0.08)" : surfaceBg, color: textColor, fontSize: 10.5, cursor: "pointer" }}
+                            >
+                              <b style={{ color: dueSoon.length > 0 ? "#ef4444" : accentColor }}>{dueSoon.length}</b> Deadline Dekat
+                            </button>
+                            <div style={{ padding: "4px 9px", borderRadius: 7, border: `1px solid ${borderCol}`, background: surfaceBg, fontSize: 10.5 }}>
+                              <b style={{ color: "#16a34a" }}>{donePct}%</b> Selesai
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Project Progress Grid */}
+                        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                            <span style={{ fontSize: 10.5, fontWeight: 700, color: mutedText }}>Progres Proyek ({projects.length})</span>
+                            {canManageAdmin && (
+                              isAddingProject ? (
+                                <form onSubmit={handleCreateProject} style={{ display: "flex", gap: 4 }}>
+                                  <input
+                                    type="text"
+                                    autoFocus
+                                    value={newProjectName}
+                                    onChange={(e) => setNewProjectName(e.target.value)}
+                                    placeholder="Nama proyek baru..."
+                                    style={{ width: 130, padding: "2px 6px", borderRadius: 5, border: `1px solid ${accentColor}`, background: inputBg, color: textColor, fontSize: 10, outline: "none" }}
+                                  />
+                                  <button type="submit" style={{ padding: "2px 7px", borderRadius: 5, border: "none", background: accentColor, color: "#fff", fontSize: 10, fontWeight: 600, cursor: "pointer" }}>Buat</button>
+                                  <button type="button" onClick={() => setIsAddingProject(false)} style={{ padding: "2px 6px", borderRadius: 5, border: `1px solid ${borderCol}`, background: "transparent", color: textColor, fontSize: 10, cursor: "pointer" }}>Batal</button>
+                                </form>
+                              ) : (
+                                <button
+                                  onClick={() => setIsAddingProject(true)}
+                                  style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "2px 7px", borderRadius: 5, border: `1px solid ${borderCol}`, background: surfaceBg, color: accentColor, fontSize: 10, fontWeight: 600, cursor: "pointer" }}
+                                >
+                                  <Plus size={10} />
+                                  <span>Proyek Baru</span>
+                                </button>
+                              )
+                            )}
+                          </div>
+                          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
+                            {projects.map((p) => {
+                              const pTasks = tasks.filter((t) => t.projectId === p.id);
+                              const pDone = pTasks.filter((t) => t.status === "done").length;
+                              const pct = pTasks.length > 0 ? Math.round((pDone / pTasks.length) * 100) : 0;
+                              const meta = getProjectMeta(p.name);
+                              return (
+                                <div
+                                  key={p.id}
+                                  data-interactive="true"
+                                  onClick={() => { setSelectedFilter(p.id); setViewMode("kanban"); }}
+                                  style={{ padding: "6px 8px", borderRadius: 7, background: cardBg, border: `1px solid ${borderCol}`, cursor: "pointer", display: "flex", flexDirection: "column", gap: 4 }}
+                                >
+                                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4 }}>
+                                    <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11, fontWeight: 700, color: textColor, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                      <span style={{ color: meta.color, display: "inline-flex" }}>{meta.icon}</span>
+                                      <span>{p.name}</span>
+                                    </span>
+                                    <span style={{ fontSize: 9.5, fontWeight: 700, color: meta.color }}>{pct}%</span>
+                                  </div>
+                                  <div style={{ height: 4, borderRadius: 999, background: surfaceBg, overflow: "hidden" }}>
+                                    <div style={{ width: `${pct}%`, height: "100%", background: meta.color, borderRadius: 999 }} />
+                                  </div>
+                                  <span style={{ fontSize: 9.5, color: mutedText }}>{pDone}/{pTasks.length} selesai</span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* Role-based Bottom Section */}
+                        {canManageAdmin ? (
+                          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                            <span style={{ fontSize: 10.5, fontWeight: 700, color: mutedText }}>Beban Tugas Tim</span>
+                            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 5 }}>
+                              {members.map((m) => {
+                                const active = tasks.filter((t) => t.userId === m.userId && t.status !== "done").length;
+                                return (
+                                  <div
+                                    key={m.userId}
+                                    data-interactive="true"
+                                    onClick={() => { setFilterMemberId(m.userId); setViewMode("list"); }}
+                                    style={{ padding: "5px 7px", borderRadius: 6, background: surfaceBg, border: `1px solid ${borderCol}`, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4 }}
+                                  >
+                                    <span style={{ fontSize: 10, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.user?.name || m.user?.email}</span>
+                                    <span style={{ fontSize: 9.5, fontWeight: 700, color: accentColor }}>{active}</span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ) : (
+                          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                            <span style={{ fontSize: 10.5, fontWeight: 700, color: mutedText }}>Tugas Prioritas Anda</span>
+                            {myActive.slice(0, 4).map((t) => (
+                              <div
+                                key={t.id}
+                                data-interactive="true"
+                                onClick={(e) => { e.stopPropagation(); openTaskDetail(t); }}
+                                style={{ padding: "5px 8px", borderRadius: 6, background: cardBg, border: `1px solid ${borderCol}`, cursor: "pointer", display: "flex", justifyContent: "space-between", fontSize: 10.5 }}
+                              >
+                                <span style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.title}</span>
+                                <span style={{ fontSize: 9.5, color: mutedText, flexShrink: 0 }}>{t.projectName}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
+                </div>
+              ) : filteredTasks.length === 0 ? (
                 <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 4, color: mutedText, fontSize: 11.5 }}>
                   <span>Tidak ada tugas aktif di filter ini.</span>
                 </div>
@@ -1856,8 +2202,34 @@ export default function VikunjaTasks({
                     { key: "done", label: "Done", color: "#16a34a" },
                   ].map((col, colIdx, cols) => {
                     const colTasks = filteredTasks.filter((t) => (t.status || "to-do") === col.key);
+                    const isOver = dragOverCol === col.key;
                     return (
-                      <div key={col.key} style={{ display: "flex", flexDirection: "column", gap: 4, background: surfaceBg, borderRadius: 8, padding: 5, border: `1px solid ${borderCol}`, minHeight: 0, overflowY: "auto" }}>
+                      <div
+                        key={col.key}
+                        onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); if (dragOverCol !== col.key) setDragOverCol(col.key); }}
+                        onDragLeave={() => setDragOverCol((c) => (c === col.key ? null : c))}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          const id = e.dataTransfer.getData("text/plain") || draggedTaskId;
+                          const taskObj = tasks.find((x) => x.id === id);
+                          if (taskObj) handleMoveTaskStatus(taskObj, col.key);
+                          setDraggedTaskId(null);
+                          setDragOverCol(null);
+                        }}
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: 4,
+                          background: isOver ? "rgba(25, 103, 210, 0.08)" : surfaceBg,
+                          borderRadius: 8,
+                          padding: 5,
+                          border: `1.5px ${isOver ? "dashed" : "solid"} ${isOver ? col.color : borderCol}`,
+                          minHeight: 0,
+                          overflowY: "auto",
+                          transition: "border-color 0.15s ease, background 0.15s ease",
+                        }}
+                      >
                         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "1px 3px" }}>
                           <span style={{ fontSize: 10, fontWeight: 700, color: col.color }}>{col.label}</span>
                           <span style={{ fontSize: 9.5, fontWeight: 700, color: mutedText }}>{colTasks.length}</span>
@@ -1868,9 +2240,17 @@ export default function VikunjaTasks({
                           return (
                             <div
                               key={t.id}
+                              draggable="true"
                               data-interactive="true"
+                              onDragStart={(e) => {
+                                e.stopPropagation();
+                                setDraggedTaskId(t.id);
+                                e.dataTransfer.setData("text/plain", t.id);
+                                e.dataTransfer.effectAllowed = "move";
+                              }}
+                              onDragEnd={() => { setDraggedTaskId(null); setDragOverCol(null); }}
                               onClick={(e) => { e.stopPropagation(); openTaskDetail(t); }}
-                              style={{ padding: "5px 6px", borderRadius: 6, background: cardBg, border: `1px solid ${borderCol}`, cursor: "pointer", display: "flex", flexDirection: "column", gap: 3 }}
+                              style={{ padding: "5px 6px", borderRadius: 6, background: cardBg, border: `1px solid ${borderCol}`, cursor: "grab", opacity: draggedTaskId === t.id ? 0.45 : 1, display: "flex", flexDirection: "column", gap: 3 }}
                             >
                               <div style={{ fontSize: 10.5, fontWeight: 600, lineHeight: 1.25, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
                                 {t.title}
