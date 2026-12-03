@@ -98,7 +98,7 @@ export function subscribeVikunjaRealtime({ onFallbackTick }) {
   return () => clearInterval(timer);
 }
 
-function AuthImage({ src, alt, token, borderCol }) {
+function AuthImage({ src, alt, token, borderCol, onPreview }) {
   const [blobUrl, setBlobUrl] = useState("");
   const [failed, setFailed] = useState(false);
 
@@ -144,13 +144,29 @@ function AuthImage({ src, alt, token, borderCol }) {
     );
   }
   return (
-    <a href={blobUrl} target="_blank" rel="noreferrer" style={{ display: "block", marginTop: 3 }}>
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onPreview?.({ src: blobUrl, alt: alt || "Lampiran" });
+      }}
+      title="Klik untuk memperbesar gambar"
+      style={{
+        display: "inline-block",
+        marginTop: 4,
+        padding: 0,
+        border: "none",
+        background: "transparent",
+        cursor: "zoom-in",
+        textAlign: "left",
+      }}
+    >
       <img
         src={blobUrl}
         alt={alt || "Lampiran"}
-        style={{ maxWidth: "100%", maxHeight: 160, borderRadius: 6, border: `1px solid ${borderCol}`, objectFit: "contain" }}
+        style={{ maxWidth: "100%", maxHeight: 160, borderRadius: 6, border: `1px solid ${borderCol}`, objectFit: "contain", display: "block" }}
       />
-    </a>
+    </button>
   );
 }
 
@@ -208,6 +224,7 @@ export default function VikunjaTasks({
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState("member");
   const [inviteMsg, setInviteMsg] = useState("");
+  const [previewImage, setPreviewImage] = useState(null);
   const fileInputRef = useRef(null);
 
   const [showProfileMenu, setShowProfileMenu] = useState(false);
@@ -1472,6 +1489,7 @@ export default function VikunjaTasks({
                           alt={imgMatch[1] || "Lampiran"}
                           token={token}
                           borderCol={borderCol}
+                          onPreview={setPreviewImage}
                         />
                       );
                     }
@@ -2023,6 +2041,41 @@ export default function VikunjaTasks({
             </div>
           )}
         </>
+      )}
+      {previewImage && (
+        <div
+          data-interactive="true"
+          onClick={(e) => { e.stopPropagation(); setPreviewImage(null); }}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 9999,
+            background: "rgba(15, 23, 42, 0.86)",
+            backdropFilter: "blur(6px)",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 16,
+            gap: 8,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", maxWidth: 720, color: "#fff" }}>
+            <span style={{ fontSize: 11.5, fontWeight: 600, opacity: 0.9 }}>{previewImage.alt}</span>
+            <button
+              onClick={(e) => { e.stopPropagation(); setPreviewImage(null); }}
+              style={{ padding: "3px 10px", borderRadius: 999, border: "1px solid rgba(255,255,255,0.25)", background: "rgba(255,255,255,0.12)", color: "#fff", fontSize: 11, fontWeight: 600, cursor: "pointer" }}
+            >
+              Tutup ✕
+            </button>
+          </div>
+          <img
+            src={previewImage.src}
+            alt={previewImage.alt}
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: "100%", maxHeight: "82%", borderRadius: 8, boxShadow: "0 16px 40px rgba(0,0,0,0.5)", objectFit: "contain", background: "#fff" }}
+          />
+        </div>
       )}
     </div>
   );

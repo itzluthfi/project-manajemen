@@ -29,20 +29,20 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
         .map(|s| s.always_on_top)
         .unwrap_or(true);
 
-    let toggle_item = MenuItem::with_id(app, "toggle", "Open Quick Pill", true, None::<&str>)?;
+    let toggle_item = MenuItem::with_id(app, "toggle", "Open pm.akkarya", true, None::<&str>)?;
     let aot_item =
         CheckMenuItem::with_id(app, "always_on_top", "Always on Top", true, aot, None::<&str>)?;
     let updates_item =
         MenuItem::with_id(app, "updates", "Check for Updates", true, None::<&str>)?;
     let sep = PredefinedMenuItem::separator(app)?;
-    let quit_item = MenuItem::with_id(app, "quit", "Quit Quick Pill", true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, "quit", "Quit pm.akkarya", true, None::<&str>)?;
 
     let menu = Menu::with_items(app, &[&toggle_item, &aot_item, &updates_item, &sep, &quit_item])?;
 
     let aot_menu_clone = aot_item.clone();
     let mut builder = TrayIconBuilder::new()
         .menu(&menu)
-        .tooltip("Quick Pill")
+        .tooltip("pm.akkarya")
         .show_menu_on_left_click(false)
         .on_menu_event(move |app_handle, event| match event.id.as_ref() {
             "toggle" => {
@@ -87,6 +87,11 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
 
     builder.build(app)?;
     Ok(())
+}
+
+#[tauri::command]
+fn quit_app(app: tauri::AppHandle) {
+    app.exit(0);
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -174,6 +179,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            quit_app,
             // Overlay & window controls
             window_overlay::set_ignore_mouse_events,
             window_overlay::update_island_bounds,

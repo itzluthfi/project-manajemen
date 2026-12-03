@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { motion, AnimatePresence } from "framer-motion";
-import { Camera, Mic, SkipBackIcon, Play, Pause, SkipForwardIcon, Music, Headphones, Zap, Settings, Sun, Cloud, Trash2, ChevronRight, ChevronLeft, Check, X, CloudRain, CloudSnow, CloudLightning, CloudSun, Moon, Eye, EyeOff, GripVertical, List, Search, Star, Calendar as CalendarIcon, Bell, BellOff, AlarmClock, Timer, Activity, Clock, Volume2, VolumeX, Wind, Droplets, Usb, Download, RefreshCw, Sparkles, AlertCircle, CheckCircle2, SlidersHorizontal, Palette, Compass, Layers, Quote, Copy, Shuffle, BatteryCharging, Battery, ArrowDown, ArrowUp, FolderOpen, RotateCcw, FileText, CheckCircle, Upload, Film, Package, Phone, PhoneCall, PhoneIncoming, Send, MessageSquare, ExternalLink, Undo, ChevronDown, ChevronUp, BellRing, Keyboard, Inbox, Pin } from "lucide-react";
+import { Camera, Mic, SkipBackIcon, Play, Pause, SkipForwardIcon, Music, Headphones, Zap, Settings, Sun, Cloud, Trash2, ChevronRight, ChevronLeft, Check, X, CloudRain, CloudSnow, CloudLightning, CloudSun, Moon, Eye, EyeOff, GripVertical, List, Search, Star, Calendar as CalendarIcon, Bell, BellOff, AlarmClock, Timer, Activity, Clock, Volume2, VolumeX, Wind, Droplets, Usb, Download, RefreshCw, Sparkles, AlertCircle, CheckCircle2, SlidersHorizontal, Palette, Compass, Layers, Quote, Copy, Shuffle, BatteryCharging, Battery, ArrowDown, ArrowUp, FolderOpen, RotateCcw, FileText, CheckCircle, Upload, Film, Package, Phone, PhoneCall, PhoneIncoming, Send, MessageSquare, ExternalLink, Undo, ChevronDown, ChevronUp, BellRing, Keyboard, Inbox, Pin, Power, Maximize2, Minimize2, Minus } from "lucide-react";
 import "./App.css";
 import Shelf, { extractFilePathsFromDataTransfer } from "./components/Shelf";
 import VikunjaTasks, {
@@ -2569,6 +2570,7 @@ export default function Island() {
   const [vikunjaAlert, setVikunjaAlert] = useState(null);
   const [akkaryaTaskCount, setAkkaryaTaskCount] = useState(0);
   const [isPinnedOpen, setIsPinnedOpen] = useState(false);
+  const [isFullSize, setIsFullSize] = useState(false);
   const isPinnedOpenRef = useRef(false);
   isPinnedOpenRef.current = isPinnedOpen;
   const vikunjaAlertTimeout = useRef(null);
@@ -3645,7 +3647,7 @@ export default function Island() {
   const width = isAnyBanner
     ? ((isPrayerBanner || isVikunjaBanner || isUpdateBanner) ? 320 : 300)
     : mode === "large"
-      ? (currentTab === 18 ? 780 : (currentTab === 3 ? 640 : (currentTab === 14 ? 885 : (currentTab === 9 ? 760 : (currentTab === 12 || currentTab === 15 ? 590 : (currentTab === 16 || currentTab === 17 ? 560 : (currentTab === 2 ? 560 : (currentTab === 1 ? 555 : 540))))))))
+      ? (isFullSize ? 1120 : (currentTab === 18 ? 780 : (currentTab === 3 ? 640 : (currentTab === 9 ? 760 : 560))))
       : (mode === "quick" && isPlaying && !alert && !chargingAlert && !bluetoothAlert && !cameraAlert && !microphoneAlert && !volumeAlert && !keyLockAlert && !usbAlert && !notificationAlert && !prayerAlert && !vikunjaAlert && !isUpdateBanner)
         ? nowPlayingWidth
         : (mode === "quick" || alert || chargingAlert || bluetoothAlert || cameraAlert || microphoneAlert || volumeAlert || keyLockAlert || usbAlert || notificationAlert || prayerAlert || vikunjaAlert || isUpdateBanner)
@@ -3656,7 +3658,7 @@ export default function Island() {
   const height = isAnyBanner
     ? 46
     : mode === "large"
-      ? (currentTab === 18 ? 450 : (currentTab === 3 ? 235 : (currentTab === 14 ? 305 : (currentTab === 9 ? 420 : (currentTab === 15 ? 212 : (currentTab === 16 || currentTab === 17 ? 202 : (currentTab === 12 ? 202 : (currentTab === 1 ? 188 : 172))))))))
+      ? (isFullSize ? 620 : (currentTab === 18 ? 450 : (currentTab === 3 ? 235 : (currentTab === 9 ? 420 : 202))))
       : 40;
 
   useEffect(() => {
@@ -10885,6 +10887,31 @@ export default function Island() {
             <button
               onClick={(e) => {
                 e.stopPropagation();
+                setIsFullSize((f) => !f);
+              }}
+              title={isFullSize ? "Ukuran Normal" : "Perbesar Tampilan (Full Size)"}
+              style={{
+                background: isFullSize ? "rgba(25, 103, 210, 0.16)" : "transparent",
+                border: isFullSize ? "1px solid rgba(25, 103, 210, 0.4)" : "none",
+                color: isFullSize ? "#1967d2" : textColor,
+                opacity: isFullSize ? 1 : 0.75,
+                cursor: "pointer",
+                padding: "2px 6px",
+                display: "flex",
+                alignItems: "center",
+                gap: 3,
+                borderRadius: 999,
+                fontSize: 10,
+                fontWeight: 600,
+              }}
+            >
+              {isFullSize ? <Minimize2 size={11} /> : <Maximize2 size={11} />}
+              <span>{isFullSize ? "Normal" : "Full"}</span>
+            </button>
+
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
                 if (mouseLeaveTimer.current) {
                   clearTimeout(mouseLeaveTimer.current);
                   mouseLeaveTimer.current = null;
@@ -10904,10 +10931,39 @@ export default function Island() {
                   setMode("still");
                 }
               }}
-              title="Tutup Notch"
+              title="Minimize Notch ke posisi standby"
+              style={{
+                background: "rgba(100, 116, 139, 0.14)",
+                border: "1px solid rgba(100, 116, 139, 0.25)",
+                color: textColor,
+                opacity: 0.85,
+                cursor: "pointer",
+                padding: "2px 6px",
+                display: "flex",
+                alignItems: "center",
+                gap: 3,
+                borderRadius: 999,
+                fontSize: 10,
+                fontWeight: 600,
+              }}
+            >
+              <Minus size={11} />
+              <span>Min</span>
+            </button>
+
+            <button
+              onClick={async (e) => {
+                e.stopPropagation();
+                try {
+                  await invoke("quit_app");
+                } catch {
+                  window.close();
+                }
+              }}
+              title="Matikan / Tutup aplikasi pm.akkarya sepenuhnya"
               style={{
                 background: "rgba(239, 68, 68, 0.12)",
-                border: "1px solid rgba(239, 68, 68, 0.25)",
+                border: "1px solid rgba(239, 68, 68, 0.28)",
                 color: "#ef4444",
                 cursor: "pointer",
                 padding: "2px 6px",
@@ -10919,7 +10975,7 @@ export default function Island() {
                 fontWeight: 600,
               }}
             >
-              <X size={11} />
+              <Power size={10.5} />
               <span>Tutup</span>
             </button>
 
