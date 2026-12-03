@@ -27,6 +27,12 @@ import {
   List,
   ImagePlus,
   UserPlus,
+  Monitor,
+  Palette,
+  Bot,
+  FolderKanban,
+  Radar,
+  Briefcase,
 } from "lucide-react";
 
 export const DEFAULT_URL = "https://pm.akkarya.com";
@@ -90,6 +96,62 @@ export function subscribeVikunjaRealtime({ onFallbackTick }) {
     onFallbackTick?.();
   }, POLL_INTERVAL_MS);
   return () => clearInterval(timer);
+}
+
+function AuthImage({ src, alt, token, borderCol }) {
+  const [blobUrl, setBlobUrl] = useState("");
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    let objUrl = "";
+    const load = async () => {
+      try {
+        setFailed(false);
+        const isAsset = /\/api\/asset\//.test(src);
+        if (!isAsset) {
+          if (active) setBlobUrl(src);
+          return;
+        }
+        const res = await fetch(src, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!res.ok) throw new Error("fetch failed");
+        const blob = await res.blob();
+        objUrl = URL.createObjectURL(blob);
+        if (active) setBlobUrl(objUrl);
+      } catch {
+        if (active) setFailed(true);
+      }
+    };
+    load();
+    return () => {
+      active = false;
+      if (objUrl) URL.revokeObjectURL(objUrl);
+    };
+  }, [src, token]);
+
+  if (failed) {
+    return (
+      <span style={{ fontSize: 10, opacity: 0.65, fontStyle: "italic" }}>
+        Gagal memuat gambar ({alt || "Lampiran"})
+      </span>
+    );
+  }
+  if (!blobUrl) {
+    return (
+      <span style={{ fontSize: 10, opacity: 0.55 }}>Memuat gambar...</span>
+    );
+  }
+  return (
+    <a href={blobUrl} target="_blank" rel="noreferrer" style={{ display: "block", marginTop: 3 }}>
+      <img
+        src={blobUrl}
+        alt={alt || "Lampiran"}
+        style={{ maxWidth: "100%", maxHeight: 160, borderRadius: 6, border: `1px solid ${borderCol}`, objectFit: "contain" }}
+      />
+    </a>
+  );
 }
 
 export default function VikunjaTasks({
@@ -756,10 +818,12 @@ export default function VikunjaTasks({
 
   const getProjectMeta = (name) => {
     const lower = (name || "").toLowerCase();
-    if (lower.includes("it")) return { icon: "💻", color: "#2563eb", bg: "rgba(37, 99, 235, 0.12)" };
-    if (lower.includes("studio")) return { icon: "🎨", color: "#ec4899", bg: "rgba(236, 72, 153, 0.12)" };
-    if (lower.includes("ai") || lower.includes("muse")) return { icon: "🤖", color: "#8b5cf6", bg: "rgba(139, 92, 246, 0.12)" };
-    return { icon: "📁", color: "#64748b", bg: "rgba(100, 116, 139, 0.12)" };
+    if (lower.includes("it")) return { icon: <Monitor size={11} />, color: "#2563eb", bg: "rgba(37, 99, 235, 0.12)" };
+    if (lower.includes("studio")) return { icon: <Palette size={11} />, color: "#ec4899", bg: "rgba(236, 72, 153, 0.12)" };
+    if (lower.includes("ai") || lower.includes("muse")) return { icon: <Bot size={11} />, color: "#8b5cf6", bg: "rgba(139, 92, 246, 0.12)" };
+    if (lower.includes("radar")) return { icon: <Radar size={11} />, color: "#ea580c", bg: "rgba(234, 88, 12, 0.12)" };
+    if (lower.includes("ahs") || lower.includes("kirimaya")) return { icon: <Briefcase size={11} />, color: "#0d9488", bg: "rgba(13, 148, 136, 0.12)" };
+    return { icon: <FolderKanban size={11} />, color: "#64748b", bg: "rgba(100, 116, 139, 0.12)" };
   };
 
   const getPriorityBadge = (prio) => {
@@ -1402,13 +1466,13 @@ export default function VikunjaTasks({
                     const imgMatch = line.match(/^!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)$/);
                     if (imgMatch) {
                       return (
-                        <a key={idx} href={imgMatch[2]} target="_blank" rel="noreferrer" style={{ display: "block", marginTop: 3 }}>
-                          <img
-                            src={imgMatch[2]}
-                            alt={imgMatch[1] || "Lampiran"}
-                            style={{ maxWidth: "100%", maxHeight: 130, borderRadius: 6, border: `1px solid ${borderCol}`, objectFit: "contain" }}
-                          />
-                        </a>
+                        <AuthImage
+                          key={idx}
+                          src={imgMatch[2]}
+                          alt={imgMatch[1] || "Lampiran"}
+                          token={token}
+                          borderCol={borderCol}
+                        />
                       );
                     }
 
@@ -1493,8 +1557,8 @@ export default function VikunjaTasks({
       ) : (
         <>
           {/* Project & View Filter Tabs Bar */}
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, overflowX: "auto" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+            <div data-horizontal-scrollable="true" style={{ display: "flex", alignItems: "center", gap: 4, overflowX: "auto", paddingBottom: 1 }}>
               <button
                 onClick={() => { setSelectedFilter("all"); setFilterMemberId(null); }}
                 style={{
@@ -1506,6 +1570,7 @@ export default function VikunjaTasks({
                   fontWeight: selectedFilter === "all" ? 700 : 500,
                   fontSize: 11,
                   cursor: "pointer",
+                  flexShrink: 0,
                 }}
               >
                 Semua ({tasks.length})
@@ -1531,9 +1596,10 @@ export default function VikunjaTasks({
                       fontWeight: isSel ? 700 : 500,
                       fontSize: 11,
                       cursor: "pointer",
+                      flexShrink: 0,
                     }}
                   >
-                    <span>{meta.icon}</span>
+                    <span style={{ display: "inline-flex", alignItems: "center" }}>{meta.icon}</span>
                     <span>{p.name}</span>
                     <span style={{ opacity: 0.65, fontSize: 10 }}>({projTaskCount})</span>
                   </button>
@@ -1554,6 +1620,7 @@ export default function VikunjaTasks({
                   fontWeight: selectedFilter === "teams" ? 700 : 500,
                   fontSize: 11,
                   cursor: "pointer",
+                  flexShrink: 0,
                 }}
               >
                 <Users size={11} />
@@ -1562,7 +1629,7 @@ export default function VikunjaTasks({
             </div>
 
             {selectedFilter !== "teams" && (
-              <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
                 <div style={{ display: "inline-flex", alignItems: "center", borderRadius: 999, border: `1px solid ${borderCol}`, background: surfaceBg, padding: 1 }}>
                   {[
                     { id: "list", label: "List", icon: <List size={9.5} /> },
@@ -1579,12 +1646,12 @@ export default function VikunjaTasks({
                           display: "inline-flex",
                           alignItems: "center",
                           gap: 3,
-                          padding: "1.5px 6px",
+                          padding: "2px 8px",
                           borderRadius: 999,
                           border: "none",
                           background: active ? accentColor : "transparent",
                           color: active ? "#ffffff" : mutedText,
-                          fontSize: 9.5,
+                          fontSize: 10,
                           fontWeight: active ? 700 : 500,
                           cursor: "pointer",
                         }}
@@ -1595,45 +1662,47 @@ export default function VikunjaTasks({
                     );
                   })}
                 </div>
-                <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
-                  <Search size={10} style={{ position: "absolute", left: 6, color: mutedText, pointerEvents: "none" }} />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Cari..."
+                <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                  <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+                    <Search size={10} style={{ position: "absolute", left: 7, color: mutedText, pointerEvents: "none" }} />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Cari tugas..."
+                      style={{
+                        width: 140,
+                        padding: "2.5px 8px 2.5px 22px",
+                        borderRadius: 999,
+                        border: `1px solid ${searchQuery ? accentColor : borderCol}`,
+                        background: inputBg,
+                        color: textColor,
+                        fontSize: 10,
+                        outline: "none",
+                      }}
+                    />
+                  </div>
+                  <button
+                    onClick={() => setFilterOnlyMine((prev) => !prev)}
                     style={{
-                      width: 80,
-                      padding: "2px 6px 2px 20px",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 4,
+                      padding: "2.5px 8px",
                       borderRadius: 999,
-                      border: `1px solid ${searchQuery ? accentColor : borderCol}`,
-                      background: inputBg,
-                      color: textColor,
+                      border: `1px solid ${filterOnlyMine ? accentColor : borderCol}`,
+                      background: filterOnlyMine ? (isLight ? "rgba(25, 103, 210, 0.14)" : "rgba(25, 103, 210, 0.28)") : "transparent",
+                      color: filterOnlyMine ? accentColor : mutedText,
+                      fontWeight: 600,
                       fontSize: 10,
-                      outline: "none",
+                      cursor: "pointer",
+                      flexShrink: 0,
                     }}
-                  />
+                  >
+                    <Filter size={10} />
+                    <span>Tugas Saya</span>
+                  </button>
                 </div>
-                <button
-                  onClick={() => setFilterOnlyMine((prev) => !prev)}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 4,
-                    padding: "2px 7px",
-                    borderRadius: 999,
-                    border: `1px solid ${filterOnlyMine ? accentColor : borderCol}`,
-                    background: filterOnlyMine ? (isLight ? "rgba(25, 103, 210, 0.14)" : "rgba(25, 103, 210, 0.28)") : "transparent",
-                    color: filterOnlyMine ? accentColor : mutedText,
-                    fontWeight: 600,
-                    fontSize: 10,
-                    cursor: "pointer",
-                    flexShrink: 0,
-                  }}
-                >
-                  <Filter size={10} />
-                  <span>Tugas Saya</span>
-                </button>
               </div>
             )}
           </div>
