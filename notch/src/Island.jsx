@@ -2571,6 +2571,10 @@ export default function Island() {
   const [akkaryaTaskCount, setAkkaryaTaskCount] = useState(0);
   const [isPinnedOpen, setIsPinnedOpen] = useState(false);
   const [isFullSize, setIsFullSize] = useState(false);
+  const [expandTrigger, setExpandTrigger] = useState(() => localStorage.getItem("expand-trigger") || "hover");
+  const expandTriggerRef = useRef(expandTrigger);
+  expandTriggerRef.current = expandTrigger;
+  const hoverExpandTimerRef = useRef(null);
   const isPinnedOpenRef = useRef(false);
   isPinnedOpenRef.current = isPinnedOpen;
   const vikunjaAlertTimeout = useRef(null);
@@ -3644,22 +3648,27 @@ export default function Island() {
   isAnyBannerRef.current = isAnyBanner;
   const currentTabRef = useRef(currentTab);
   currentTabRef.current = currentTab;
+  const isSideDock = positionMode === "right-center" || positionMode === "left-center";
   const width = isAnyBanner
     ? ((isPrayerBanner || isVikunjaBanner || isUpdateBanner) ? 320 : 300)
     : mode === "large"
       ? (isFullSize ? 1120 : (currentTab === 18 ? 780 : (currentTab === 3 ? 640 : (currentTab === 9 ? 760 : 560))))
-      : (mode === "quick" && isPlaying && !alert && !chargingAlert && !bluetoothAlert && !cameraAlert && !microphoneAlert && !volumeAlert && !keyLockAlert && !usbAlert && !notificationAlert && !prayerAlert && !vikunjaAlert && !isUpdateBanner)
-        ? nowPlayingWidth
-        : (mode === "quick" || alert || chargingAlert || bluetoothAlert || cameraAlert || microphoneAlert || volumeAlert || keyLockAlert || usbAlert || notificationAlert || prayerAlert || vikunjaAlert || isUpdateBanner)
-          ? 260
-          : isPlaying
-            ? nowPlayingWidth
-            : (akkaryaTaskCount > 0 ? 202 : 170);
+      : isSideDock
+        ? 38
+        : (mode === "quick" && isPlaying && !alert && !chargingAlert && !bluetoothAlert && !cameraAlert && !microphoneAlert && !volumeAlert && !keyLockAlert && !usbAlert && !notificationAlert && !prayerAlert && !vikunjaAlert && !isUpdateBanner)
+          ? Math.min(nowPlayingWidth, 240)
+          : (mode === "quick" || alert || chargingAlert || bluetoothAlert || cameraAlert || microphoneAlert || volumeAlert || keyLockAlert || usbAlert || notificationAlert || prayerAlert || vikunjaAlert || isUpdateBanner)
+            ? 220
+            : isPlaying
+              ? Math.min(nowPlayingWidth, 240)
+              : (akkaryaTaskCount > 0 ? 176 : 148);
   const height = isAnyBanner
     ? 46
     : mode === "large"
       ? (isFullSize ? 620 : (currentTab === 18 ? 450 : (currentTab === 3 ? 235 : (currentTab === 9 ? 420 : 202))))
-      : 40;
+      : isSideDock
+        ? 104
+        : 30;
 
   useEffect(() => {
     // App Launcher disabled for lightweight pm.akkarya mode
@@ -5095,10 +5104,17 @@ export default function Island() {
           clearTimeout(mouseLeaveTimer.current);
           mouseLeaveTimer.current = null;
         }
+        if (hoverExpandTimerRef.current) {
+          clearTimeout(hoverExpandTimerRef.current);
+          hoverExpandTimerRef.current = null;
+        }
         setCtrlState(false);
         setHoverState(true);
-        if (!isAnyBannerRef.current) {
-          setMode((prev) => (prev === "still" || prev === "quick" ? "large" : prev));
+        if (!isAnyBannerRef.current && expandTriggerRef.current !== "click") {
+          hoverExpandTimerRef.current = setTimeout(() => {
+            hoverExpandTimerRef.current = null;
+            setMode((prev) => (prev === "still" || prev === "quick" ? "large" : prev));
+          }, 300);
         }
       });
     }
@@ -5106,6 +5122,10 @@ export default function Island() {
     let unsubCursorOutside = null;
     if (window.electronAPI?.onIslandCursorOutside) {
       unsubCursorOutside = window.electronAPI.onIslandCursorOutside(() => {
+        if (hoverExpandTimerRef.current) {
+          clearTimeout(hoverExpandTimerRef.current);
+          hoverExpandTimerRef.current = null;
+        }
         if (isPinnedOpenRef.current) {
           return;
         }
@@ -5379,6 +5399,10 @@ export default function Island() {
       }}
       onMouseLeave={(e) => {
         suppressClick.current = false;
+        if (hoverExpandTimerRef.current) {
+          clearTimeout(hoverExpandTimerRef.current);
+          hoverExpandTimerRef.current = null;
+        }
         if (isPinnedOpenRef.current) return;
         if (isDraggingRef.current || isExternalFileDragRef.current || isShelfDragOutActiveRef.current) return;
         // Switching to WS_EX_TRANSPARENT / pointer-events: none synthesizes mouseleave while
@@ -6114,6 +6138,96 @@ export default function Island() {
                 <X size={11} strokeWidth={2.5} />
               </button>
             </motion.div>
+          ) : isSideDock && !alert && !chargingAlert && !bluetoothAlert && !cameraAlert && !microphoneAlert && !keyLockAlert && !usbAlert && !notificationAlert && !prayerAlert && !vikunjaAlert && !isUpdateBanner ? (
+            <motion.div
+              key="side-drawer-handle"
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.96 }}
+              transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+              onClick={() => setMode("large")}
+              title={akkaryaTaskCount > 0 ? `${akkaryaTaskCount} tugas aktif di AKKarya — Klik untuk buka` : "Klik untuk buka AKKarya Notch"}
+              style={{
+                width: '100%',
+                height: '100%',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 7,
+                cursor: 'pointer',
+                userSelect: 'none',
+                padding: '6px 0',
+                boxSizing: 'border-box',
+              }}
+            >
+              <div
+                style={{
+                  width: 3,
+                  height: 18,
+                  borderRadius: 999,
+                  background: isLightTheme ? 'rgba(15, 23, 42, 0.18)' : 'rgba(255, 255, 255, 0.25)',
+                }}
+              />
+              <div
+                style={{
+                  width: 24,
+                  height: 24,
+                  borderRadius: 8,
+                  background: isLightTheme ? 'rgba(25, 103, 210, 0.10)' : 'rgba(56, 189, 248, 0.14)',
+                  border: isLightTheme ? '1px solid rgba(25, 103, 210, 0.20)' : '1px solid rgba(56, 189, 248, 0.28)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Layers size={13} color={isLightTheme ? "#1967d2" : "#38bdf8"} strokeWidth={2.2} />
+              </div>
+              {akkaryaTaskCount > 0 && (
+                <div
+                  style={{
+                    minWidth: 20,
+                    height: 17,
+                    padding: '0 5px',
+                    borderRadius: 999,
+                    background: '#1967d2',
+                    color: '#ffffff',
+                    fontSize: 10,
+                    fontWeight: 700,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    boxShadow: '0 2px 6px rgba(25, 103, 210, 0.35)',
+                  }}
+                >
+                  {akkaryaTaskCount > 99 ? '99+' : akkaryaTaskCount}
+                </div>
+              )}
+              {isPlaying && (
+                <motion.div
+                  animate={{ scale: [1, 1.35, 1], opacity: [0.75, 1, 0.75] }}
+                  transition={{ repeat: Infinity, duration: 1.5, ease: 'easeInOut' }}
+                  style={{
+                    width: 6,
+                    height: 6,
+                    borderRadius: '50%',
+                    background: '#10b981',
+                    boxShadow: '0 0 6px rgba(16, 185, 129, 0.65)',
+                  }}
+                />
+              )}
+              {(isTimerRunning || timerSeconds > 0) && (
+                <div
+                  style={{
+                    width: 6,
+                    height: 6,
+                    borderRadius: '50%',
+                    background: '#f59e0b',
+                    boxShadow: '0 0 6px rgba(245, 158, 11, 0.65)',
+                  }}
+                />
+              )}
+            </motion.div>
           ) : (isPlaying || showPausedQuickView) && !alert && !chargingAlert && !bluetoothAlert && !cameraAlert && !microphoneAlert && !keyLockAlert && !usbAlert && !notificationAlert && !prayerAlert && !vikunjaAlert && !isUpdateBanner && !isTimerRunning && timerSeconds === 0 ? (
             <motion.div
               key={spotifyTrack?.name ? `playing-${spotifyTrack.name}-${spotifyTrack.artist}` : "playing"}
@@ -6381,8 +6495,8 @@ export default function Island() {
                         style={{
                           display: 'inline-flex',
                           alignItems: 'center',
-                          gap: 2,
-                          fontSize: 10,
+                          gap: 3,
+                          fontSize: 9.5,
                           fontWeight: 700,
                           padding: '1px 5px',
                           borderRadius: 999,
@@ -6391,7 +6505,8 @@ export default function Island() {
                           lineHeight: 1.2,
                         }}
                       >
-                        📌 {akkaryaTaskCount}
+                        <Layers size={9} />
+                        <span>{akkaryaTaskCount}</span>
                       </span>
                     )}
                     <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
@@ -6404,7 +6519,10 @@ export default function Island() {
                     {akkaryaTaskCount > 0 && (
                       <span
                         style={{
-                          fontSize: 10,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 3,
+                          fontSize: 9.5,
                           fontWeight: 700,
                           padding: '1px 5px',
                           borderRadius: 999,
@@ -6413,7 +6531,8 @@ export default function Island() {
                           lineHeight: 1.2,
                         }}
                       >
-                        📌 {akkaryaTaskCount}
+                        <Layers size={9} />
+                        <span>{akkaryaTaskCount}</span>
                       </span>
                     )}
                     <span>{percent !== null ? `${percent}%` : '--'}</span>
@@ -7758,13 +7877,15 @@ export default function Island() {
                           />
                         )}
 
-                        {/* Deep 3D Recessed Dark Vignette */}
+                        {/* Deep 3D Recessed Vignette */}
                         <div
                           style={{
                             position: 'absolute',
                             inset: 0,
-                            background: 'linear-gradient(135deg, rgba(8,8,12,0.88) 0%, rgba(12,12,18,0.72) 55%, rgba(8,8,12,0.92) 100%)',
-                            boxShadow: 'inset 0 4px 16px rgba(0,0,0,0.9)',
+                            background: isLightTheme
+                              ? 'linear-gradient(135deg, rgba(248,250,252,0.94) 0%, rgba(241,245,249,0.86) 55%, rgba(248,250,252,0.96) 100%)'
+                              : 'linear-gradient(135deg, rgba(8,8,12,0.88) 0%, rgba(12,12,18,0.72) 55%, rgba(8,8,12,0.92) 100%)',
+                            boxShadow: isLightTheme ? 'inset 0 2px 12px rgba(15,23,42,0.06)' : 'inset 0 4px 16px rgba(0,0,0,0.9)',
                             zIndex: 1
                           }}
                         />
@@ -7790,8 +7911,12 @@ export default function Island() {
                               padding: 5,
                               boxSizing: 'border-box',
                               flexShrink: 0,
-                              background: 'linear-gradient(145deg, #2e2e38 0%, #17171d 55%, #0a0a0e 100%)',
-                              boxShadow: `
+                              background: isLightTheme
+                                ? 'linear-gradient(145deg, #ffffff 0%, #e2e8f0 100%)'
+                                : 'linear-gradient(145deg, #2e2e38 0%, #17171d 55%, #0a0a0e 100%)',
+                              boxShadow: isLightTheme
+                                ? '0 8px 20px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.08)'
+                                : `
                                 0 10px 24px rgba(0, 0, 0, 0.85),
                                 0 3px 8px rgba(0, 0, 0, 0.7),
                                 inset 0 1.5px 2px color-mix(in srgb, var(--island-text-color, #0f172a) 22%, transparent),
@@ -7807,8 +7932,8 @@ export default function Island() {
                                 borderRadius: 17,
                                 overflow: 'hidden',
                                 position: 'relative',
-                                background: '#0b0b0f',
-                                boxShadow: 'inset 0 3px 8px rgba(0,0,0,0.9)'
+                                background: isLightTheme ? '#f1f5f9' : '#0b0b0f',
+                                boxShadow: isLightTheme ? 'inset 0 1px 4px rgba(15,23,42,0.08)' : 'inset 0 3px 8px rgba(0,0,0,0.9)'
                               }}
                             >
                               {spotifyTrack.artwork_url ? (
@@ -7854,9 +7979,9 @@ export default function Island() {
                                     gap: 5,
                                     padding: '2px 8px',
                                     borderRadius: 999,
-                                    background: 'rgba(0, 0, 0, 0.65)',
+                                    background: isLightTheme ? 'rgba(255, 255, 255, 0.88)' : 'rgba(0, 0, 0, 0.65)',
                                     border: `1px solid ${mediaAccent}44`,
-                                    boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.85)',
+                                    boxShadow: isLightTheme ? '0 1px 4px rgba(15,23,42,0.08)' : 'inset 0 2px 4px rgba(0,0,0,0.85)',
                                     fontSize: 9.5,
                                     fontWeight: 700,
                                     color: mediaAccent,
@@ -7866,17 +7991,17 @@ export default function Island() {
                                   <Music size={10} color={mediaAccent} />
                                   <span>{appLabel}</span>
                                 </div>
-                                <span style={{ fontSize: 9.5, fontWeight: 600, color: 'rgba(255, 255, 255, 0.6)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                                <span style={{ fontSize: 9.5, fontWeight: 600, color: isLightTheme ? 'rgba(15, 23, 42, 0.55)' : 'rgba(255, 255, 255, 0.6)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                                   {spotifyTrack.state === 'playing' ? 'Playing' : 'Paused'}
                                 </span>
                               </div>
-                              <ScrollingTitle text={spotifyTrack.name || "Unknown Title"} fontSize={15} />
+                              <ScrollingTitle text={spotifyTrack.name || "Unknown Title"} fontSize={15} color={isLightTheme ? "#0f172a" : "#ffffff"} />
                               <p
                                 style={{
                                   margin: 0,
                                   fontSize: 11.5,
                                   fontWeight: 500,
-                                  color: 'rgba(255,255,255,0.68)',
+                                  color: isLightTheme ? '#475569' : 'rgba(255,255,255,0.68)',
                                   whiteSpace: 'nowrap',
                                   overflow: 'hidden',
                                   textOverflow: 'ellipsis'
@@ -7912,10 +8037,16 @@ export default function Island() {
                                     width: 30,
                                     height: 30,
                                     borderRadius: '50%',
-                                    background: 'linear-gradient(180deg, #23232c 0%, #14141a 100%)',
-                                    border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 12%, transparent)',
-                                    boxShadow: '0 4px 10px rgba(0,0,0,0.75), inset 0 1px 1px rgba(255,255,255,0.16)',
-                                    color: '#ffffff',
+                                    background: isLightTheme
+                                      ? 'linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%)'
+                                      : 'linear-gradient(180deg, #23232c 0%, #14141a 100%)',
+                                    border: isLightTheme
+                                      ? '1px solid rgba(15, 23, 42, 0.12)'
+                                      : '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 12%, transparent)',
+                                    boxShadow: isLightTheme
+                                      ? '0 2px 6px rgba(15, 23, 42, 0.08)'
+                                      : '0 4px 10px rgba(0,0,0,0.75), inset 0 1px 1px rgba(255,255,255,0.16)',
+                                    color: isLightTheme ? '#0f172a' : '#ffffff',
                                     cursor: 'pointer',
                                     display: 'flex',
                                     alignItems: 'center',
@@ -7924,7 +8055,7 @@ export default function Island() {
                                   title="Previous Track"
                                   aria-label="Previous Track"
                                 >
-                                  <SkipBackIcon size={14} color="#ffffff" fill="#ffffff" />
+                                  <SkipBackIcon size={14} color={isLightTheme ? "#0f172a" : "#ffffff"} fill={isLightTheme ? "#0f172a" : "#ffffff"} />
                                 </motion.button>
 
                                 <motion.button
@@ -7938,10 +8069,16 @@ export default function Island() {
                                     width: 36,
                                     height: 36,
                                     borderRadius: '50%',
-                                    background: `linear-gradient(180deg, ${mediaAccent}38 0%, #191922 100%)`,
-                                    border: `1px solid ${mediaAccent}77`,
-                                    boxShadow: `0 6px 14px rgba(0,0,0,0.85), 0 0 12px ${mediaAccent}33, inset 0 1px 1px rgba(255,255,255,0.25)`,
-                                    color: 'var(--island-text-color, #0f172a)',
+                                    background: isLightTheme
+                                      ? mediaAccent
+                                      : `linear-gradient(180deg, ${mediaAccent}38 0%, #191922 100%)`,
+                                    border: isLightTheme
+                                      ? '1px solid rgba(15, 23, 42, 0.08)'
+                                      : `1px solid ${mediaAccent}77`,
+                                    boxShadow: isLightTheme
+                                      ? `0 4px 12px ${mediaAccent}44`
+                                      : `0 6px 14px rgba(0,0,0,0.85), 0 0 12px ${mediaAccent}33, inset 0 1px 1px rgba(255,255,255,0.25)`,
+                                    color: '#ffffff',
                                     cursor: 'pointer',
                                     display: 'flex',
                                     alignItems: 'center',
@@ -7964,10 +8101,16 @@ export default function Island() {
                                     width: 30,
                                     height: 30,
                                     borderRadius: '50%',
-                                    background: 'linear-gradient(180deg, #23232c 0%, #14141a 100%)',
-                                    border: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 12%, transparent)',
-                                    boxShadow: '0 4px 10px rgba(0,0,0,0.75), inset 0 1px 1px rgba(255,255,255,0.16)',
-                                    color: '#ffffff',
+                                    background: isLightTheme
+                                      ? 'linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%)'
+                                      : 'linear-gradient(180deg, #23232c 0%, #14141a 100%)',
+                                    border: isLightTheme
+                                      ? '1px solid rgba(15, 23, 42, 0.12)'
+                                      : '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 12%, transparent)',
+                                    boxShadow: isLightTheme
+                                      ? '0 2px 6px rgba(15, 23, 42, 0.08)'
+                                      : '0 4px 10px rgba(0,0,0,0.75), inset 0 1px 1px rgba(255,255,255,0.16)',
+                                    color: isLightTheme ? '#0f172a' : '#ffffff',
                                     cursor: 'pointer',
                                     display: 'flex',
                                     alignItems: 'center',
@@ -7976,7 +8119,7 @@ export default function Island() {
                                   title="Next Track"
                                   aria-label="Next Track"
                                 >
-                                  <SkipForwardIcon size={14} color="#ffffff" fill="#ffffff" />
+                                  <SkipForwardIcon size={14} color={isLightTheme ? "#0f172a" : "#ffffff"} fill={isLightTheme ? "#0f172a" : "#ffffff"} />
                                 </motion.button>
                               </div>
                             </div>
@@ -7988,8 +8131,8 @@ export default function Island() {
                               width: 205,
                               height: 145,
                               borderRadius: 14,
-                              background: 'rgba(0, 0, 0, 0.42)',
-                              border: '1px solid rgba(255, 255, 255, 0.1)',
+                              background: isLightTheme ? 'rgba(255, 255, 255, 0.72)' : 'rgba(0, 0, 0, 0.42)',
+                              border: isLightTheme ? '1px solid rgba(15, 23, 42, 0.08)' : '1px solid rgba(255, 255, 255, 0.1)',
                               padding: '8px 10px',
                               boxSizing: 'border-box',
                               display: 'flex',
@@ -7999,8 +8142,8 @@ export default function Island() {
                               overflow: 'hidden',
                             }}
                           >
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 9.5, fontWeight: 700, color: 'rgba(255,255,255,0.65)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                              <span>🎤 Lirik</span>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 9.5, fontWeight: 700, color: isLightTheme ? '#475569' : 'rgba(255,255,255,0.65)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                              <span>Lirik</span>
                               {trackLyrics.synced && (
                                 <span style={{ color: '#22c55e', fontSize: 9 }}>● Synced</span>
                               )}
@@ -8016,11 +8159,11 @@ export default function Island() {
                               }}
                             >
                               {trackLyrics.loading ? (
-                                <span style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.5)', fontStyle: 'italic' }}>
+                                <span style={{ fontSize: 10.5, color: isLightTheme ? '#64748b' : 'rgba(255,255,255,0.5)', fontStyle: 'italic' }}>
                                   Mencari lirik...
                                 </span>
                               ) : trackLyrics.lines.length === 0 ? (
-                                <span style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.45)', fontStyle: 'italic' }}>
+                                <span style={{ fontSize: 10.5, color: isLightTheme ? '#94a3b8' : 'rgba(255,255,255,0.45)', fontStyle: 'italic' }}>
                                   Lirik tidak ditemukan untuk trek ini.
                                 </span>
                               ) : (
@@ -8038,7 +8181,9 @@ export default function Island() {
                                       style={{
                                         fontSize: isCur ? 11.5 : 10.5,
                                         fontWeight: isCur ? 700 : 500,
-                                        color: isCur ? '#ffffff' : 'rgba(255,255,255,0.52)',
+                                        color: isCur
+                                          ? (isLightTheme ? '#0f172a' : '#ffffff')
+                                          : (isLightTheme ? 'rgba(15, 23, 42, 0.52)' : 'rgba(255,255,255,0.52)'),
                                         lineHeight: 1.3,
                                         transition: 'all 0.2s ease',
                                       }}
@@ -10035,6 +10180,25 @@ export default function Island() {
                               <option value="light" style={{ background: isLightTheme ? '#ffffff' : '#11131a', color: isLightTheme ? '#0f172a' : '#ffffff' }}>Light (Default)</option>
                               <option value="sleek-black" style={{ background: isLightTheme ? '#ffffff' : '#11131a', color: isLightTheme ? '#0f172a' : '#ffffff' }}>Sleek Black</option>
                               <option value="win95" style={{ background: isLightTheme ? '#ffffff' : '#11131a', color: isLightTheme ? '#0f172a' : '#ffffff' }}>Windows 95</option>
+                            </select>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)' }}>
+                            <div style={{ display: 'flex', flexDirection: 'column' }}>
+                              <span style={{ fontSize: 12, fontWeight: 500, color: textColor }}>Cara Buka Notch</span>
+                              <span style={{ fontSize: 9.5, opacity: 0.6, color: textColor }}>Hover (jeda 300ms) atau Klik saja agar tidak menghalangi tab browser</span>
+                            </div>
+                            <select
+                              className="select-input"
+                              style={{ ...settingsInputTroughStyle, width: 125 }}
+                              value={expandTrigger}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setExpandTrigger(val);
+                                localStorage.setItem("expand-trigger", val);
+                              }}
+                            >
+                              <option value="hover">Hover (300ms)</option>
+                              <option value="click">Klik Saja</option>
                             </select>
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)' }}>
