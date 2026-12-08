@@ -12,7 +12,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
-const MANIFEST_URL: &str = "https://github.com/itzluthfi/project-manajemen/releases/latest/download/latest.json";
+const MANIFEST_URL: &str = "https://pm.akkarya.com/download/latest.json";
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]

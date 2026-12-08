@@ -1,7 +1,7 @@
 {
   "name": "pm-akkarya",
   "productName": "pm.akkarya",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "AKKarya Project Management Desktop Notch",
   "scripts": {
     "dev": "tauri dev",

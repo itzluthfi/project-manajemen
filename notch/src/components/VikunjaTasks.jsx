@@ -849,18 +849,24 @@ export default function VikunjaTasks({
     const content = newComment.trim();
     if (!content || !selectedTask || detailSaving) return;
     setDetailSaving(true);
+    setError("");
     const base = url.replace(/\/+$/, "");
     try {
       const res = await fetch(`${base}/api/activity/comment`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ taskId: selectedTask.id, content }),
+        body: JSON.stringify({ taskId: selectedTask.id, comment: content }),
       });
       if (res.ok) {
         const created = await res.json();
         setTaskComments((prev) => [...prev, created]);
         setNewComment("");
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        setError(errData?.message || `Gagal mengirim komentar (${res.status})`);
       }
+    } catch {
+      setError("Gagal menghubungi server saat mengirim komentar");
     } finally {
       setDetailSaving(false);
     }
@@ -1728,7 +1734,7 @@ export default function VikunjaTasks({
                   ) : (
                     taskComments.map((c) => (
                       <div key={c.id} style={{ fontSize: 10.5, padding: "3px 6px", borderRadius: 5, background: surfaceBg }}>
-                        <b style={{ color: accentColor }}>{c.userName || "Tim"}:</b> <span>{c.content}</span>
+                        <b style={{ color: accentColor }}>{c.userName || "Tim"}:</b> <span>{c.content || c.comment}</span>
                       </div>
                     ))
                   )}
