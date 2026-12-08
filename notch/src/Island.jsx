@@ -2572,6 +2572,7 @@ export default function Island() {
   const [isPinnedOpen, setIsPinnedOpen] = useState(false);
   const [isFullSize, setIsFullSize] = useState(false);
   const [expandTrigger, setExpandTrigger] = useState(() => localStorage.getItem("expand-trigger") || "hover");
+  const [autoPeekTop, setAutoPeekTop] = useState(() => localStorage.getItem("auto-peek-top") !== "false");
   const expandTriggerRef = useRef(expandTrigger);
   expandTriggerRef.current = expandTrigger;
   const hoverExpandTimerRef = useRef(null);
@@ -3649,26 +3650,46 @@ export default function Island() {
   const currentTabRef = useRef(currentTab);
   currentTabRef.current = currentTab;
   const isSideDock = positionMode === "right-center" || positionMode === "left-center";
+  const isTopPosition = positionMode === "top-center" || positionMode === "top-left" || positionMode === "top-right";
+  const isTopPeeked = Boolean(
+    autoPeekTop &&
+    isTopPosition &&
+    mode !== "large" &&
+    !isHovered &&
+    !isAnyBanner &&
+    !alert &&
+    !chargingAlert &&
+    !bluetoothAlert &&
+    !cameraAlert &&
+    !microphoneAlert &&
+    !volumeAlert &&
+    !keyLockAlert &&
+    !usbAlert
+  );
   const width = isAnyBanner
     ? ((isPrayerBanner || isVikunjaBanner || isUpdateBanner) ? 320 : 300)
     : mode === "large"
       ? (isFullSize ? 1120 : (currentTab === 18 ? 780 : (currentTab === 3 ? 640 : (currentTab === 9 ? 760 : 560))))
-      : isSideDock
-        ? 38
-        : (mode === "quick" && isPlaying && !alert && !chargingAlert && !bluetoothAlert && !cameraAlert && !microphoneAlert && !volumeAlert && !keyLockAlert && !usbAlert && !notificationAlert && !prayerAlert && !vikunjaAlert && !isUpdateBanner)
-          ? Math.min(nowPlayingWidth, 240)
-          : (mode === "quick" || alert || chargingAlert || bluetoothAlert || cameraAlert || microphoneAlert || volumeAlert || keyLockAlert || usbAlert || notificationAlert || prayerAlert || vikunjaAlert || isUpdateBanner)
-            ? 220
-            : isPlaying
-              ? Math.min(nowPlayingWidth, 240)
-              : (akkaryaTaskCount > 0 ? 176 : 148);
+      : isTopPeeked
+        ? 112
+        : isSideDock
+          ? 38
+          : (mode === "quick" && isPlaying && !alert && !chargingAlert && !bluetoothAlert && !cameraAlert && !microphoneAlert && !volumeAlert && !keyLockAlert && !usbAlert && !notificationAlert && !prayerAlert && !vikunjaAlert && !isUpdateBanner)
+            ? Math.min(nowPlayingWidth, 240)
+            : (mode === "quick" || alert || chargingAlert || bluetoothAlert || cameraAlert || microphoneAlert || volumeAlert || keyLockAlert || usbAlert || notificationAlert || prayerAlert || vikunjaAlert || isUpdateBanner)
+              ? 220
+              : isPlaying
+                ? Math.min(nowPlayingWidth, 240)
+                : (akkaryaTaskCount > 0 ? 176 : 148);
   const height = isAnyBanner
     ? 46
     : mode === "large"
       ? (isFullSize ? 620 : (currentTab === 18 ? 450 : (currentTab === 3 ? 235 : (currentTab === 9 ? 420 : 202))))
-      : isSideDock
-        ? 104
-        : 30;
+      : isTopPeeked
+        ? 6
+        : isSideDock
+          ? 104
+          : 30;
 
   useEffect(() => {
     // App Launcher disabled for lightweight pm.akkarya mode
@@ -5249,7 +5270,7 @@ export default function Island() {
   }, [positionMode, islandX, islandY, isCompactWinOverlay]);
 
   const isAtTop = (sideStyles.top === '0px' || (positionMode === 'free' && islandY === 0)) && theme !== 'win95';
-  const cornerRadius = theme === "win95" ? 0 : (mode === "large" ? 26 : 20);
+  const cornerRadius = theme === "win95" ? 0 : (isTopPeeked ? 6 : (mode === "large" ? 26 : 20));
   const cornerRadii = useMemo(() => {
     if (theme === "win95") {
       return { tl: 0, tr: 0, bl: 0, br: 0 };
@@ -5747,7 +5768,37 @@ export default function Island() {
         {/*Quickview*/}
         {mode !== "large" && (mode === "quick" || (mode === "still" && showInfoWhenIdleEnabled) || (mode === "still" && (isPlaying || showPausedQuickView || isTimerRunning || timerSeconds > 0)) || alert || chargingAlert || bluetoothAlert || cameraAlert || microphoneAlert || keyLockAlert || usbAlert || notificationAlert || prayerAlert || vikunjaAlert || isUpdateBanner) ? (
           <AnimatePresence mode="wait">
-            {notificationAlert && !keyLockAlert && !usbAlert ? (
+            {isTopPeeked ? (
+              <motion.div
+                key="top-edge-peek"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.12 }}
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                }}
+                title="Arahkan kursor atau klik untuk buka AKKarya Notch"
+              >
+                <div
+                  style={{
+                    width: isPlaying ? 38 : 28,
+                    height: 2.5,
+                    borderRadius: 999,
+                    background: isPlaying
+                      ? '#10b981'
+                      : akkaryaTaskCount > 0
+                        ? '#1967d2'
+                        : (isLightTheme ? 'rgba(15, 23, 42, 0.28)' : 'rgba(255, 255, 255, 0.35)'),
+                  }}
+                />
+              </motion.div>
+            ) : notificationAlert && !keyLockAlert && !usbAlert ? (
               <motion.div
                 key={`notif-alert-${notificationAlert.id}`}
                 initial={{ opacity: 0, scale: 0.99 }}
@@ -10200,6 +10251,19 @@ export default function Island() {
                               <option value="hover">Hover (300ms)</option>
                               <option value="click">Klik Saja</option>
                             </select>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)' }}>
+                            <div style={{ display: 'flex', flexDirection: 'column' }}>
+                              <span style={{ fontSize: 12, fontWeight: 500, color: textColor }}>Auto-Hide Garis Tipis (6px)</span>
+                              <span style={{ fontSize: 9.5, opacity: 0.6, color: textColor }}>Lipat ke tepi atas saat idle agar tab browser &amp; tombol + tidak tertutup</span>
+                            </div>
+                            <AppleSwitch
+                              checked={autoPeekTop}
+                              onChange={(checked) => {
+                                setAutoPeekTop(checked);
+                                localStorage.setItem("auto-peek-top", checked ? "true" : "false");
+                              }}
+                            />
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid color-mix(in srgb, var(--island-text-color, #0f172a) 6%, transparent)' }}>
                             <div style={{ display: 'flex', flexDirection: 'column' }}>

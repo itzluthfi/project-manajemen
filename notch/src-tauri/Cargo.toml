@@ -1,6 +1,6 @@
 [package]
 name = "quick-pill"
-version = "1.0.2"
+version = "1.0.3"
 description = "A Dynamic Island for Windows & Linux"
 authors = ["Abrar Nabil <abrar@neosparkx.com>"]
 edition = "2021"
