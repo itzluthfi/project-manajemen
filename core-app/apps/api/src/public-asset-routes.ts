@@ -4,7 +4,7 @@ import { HTTPException } from "hono/http-exception";
 import type { ApiEnvironment } from "./api-environment";
 import db, { schema } from "./database";
 import { createRoute, errorResponse, z } from "./openapi";
-import { getPrivateObject } from "./storage/s3";
+import { getContentMediaObject, getPrivateObject } from "./storage/s3";
 import getAvatar from "./user/controllers/get-avatar";
 import {
   authorizeAssetAccess,
@@ -186,6 +186,49 @@ export function registerPublicAssetRoutes(
           "Last-Modified": avatar.updatedAt.toUTCString(),
         },
       });
+    },
+  );
+
+  api.openapi(
+    createRoute({
+      method: "get",
+      operationId: "getContentMedia",
+      path: "/content-media/{id}",
+      tags: ["Assets"],
+      summary: "Stream or download scheduled content media",
+      description:
+        "Download or stream content video/image uploaded via /api/content-media/upload.",
+      security: [],
+      request: { params: z.object({ id: z.string() }) },
+      responses: {
+        200: {
+          description: "Content media stream",
+          content: { "*/*": { schema: { type: "string", format: "binary" } } },
+        },
+        400: errorResponse("Invalid media ID"),
+        404: errorResponse("Media not found"),
+      },
+    }),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      if (!/^[a-zA-Z0-9._-]+$/.test(id) || id.includes("..")) {
+        throw new HTTPException(400, { message: "Invalid media ID" });
+      }
+      try {
+        const obj = await getContentMediaObject(id);
+        const headers: Record<string, string> = {
+          "Cache-Control": "public, max-age=31536000, immutable",
+          "Content-Type": obj.contentType || "application/octet-stream",
+          "Content-Disposition": buildContentDisposition(id, true),
+          "X-Content-Type-Options": "nosniff",
+        };
+        if (obj.contentLength !== undefined) {
+          headers["Content-Length"] = obj.contentLength.toString();
+        }
+        return new Response(obj.body as BodyInit, { headers });
+      } catch {
+        throw new HTTPException(404, { message: "Media not found" });
+      }
     },
   );
 }

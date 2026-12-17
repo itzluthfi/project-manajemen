@@ -1017,4 +1017,137 @@ export function registerTools(
     },
     async () => run(() => client.json("/api/notification")),
   );
+
+  registerTool(
+    "schedule_content_task",
+    {
+      description:
+        "Schedule a video/content item in a project for daily delivery (e.g. to Muse / WhatsApp). Upload the local video first to POST /api/content-media/upload to get videoUrl, then call this tool.",
+      inputSchema: z.object({
+        projectId: nonEmptyString,
+        title: nonEmptyString,
+        videoUrl: nonEmptyString,
+        caption: z.string(),
+        whatsappTarget: optionalNonEmptyString,
+        scheduledDate: nonEmptyString.describe(
+          "Target date in YYYY-MM-DD (defaults to 09:00 WIB) or full ISO datetime.",
+        ),
+        status: optionalNonEmptyString,
+        priority: prioritySchema.optional(),
+        notes: optionalNonEmptyString,
+      }),
+    },
+    async (args) => {
+      const normalizedDate = /^\d{4}-\d{2}-\d{2}$/.test(
+        args.scheduledDate.trim(),
+      )
+        ? `${args.scheduledDate.trim()}T09:00:00+07:00`
+        : args.scheduledDate.trim();
+      const lines = [
+        "[CONTENT_SCHEDULE]",
+        `- **Video URL:** ${args.videoUrl.trim()}`,
+        ...(args.whatsappTarget
+          ? [`- **WhatsApp Target:** ${args.whatsappTarget.trim()}`]
+          : []),
+        `- **Scheduled Date:** ${normalizedDate}`,
+        "",
+        "### Caption",
+        args.caption.trim() || "-",
+        ...(args.notes ? ["", "### Notes", args.notes.trim()] : []),
+      ];
+      return run(() =>
+        client.json(`/api/task/${encodeURIComponent(args.projectId)}`, {
+          method: "POST",
+          body: JSON.stringify({
+            title: args.title.trim(),
+            description: lines.join("\n"),
+            priority: args.priority ?? "medium",
+            status: args.status ?? "to-do",
+            dueDate: normalizedDate,
+          }),
+        }),
+      );
+    },
+  );
+
+  registerTool(
+    "list_scheduled_content",
+    {
+      ...readOnly,
+      description:
+        "List scheduled content tasks (with parsed videoUrl, whatsappTarget, and caption) for a project, optionally filtered by date (YYYY-MM-DD in WIB) and status. Designed for Muse daily WhatsApp dispatch.",
+      inputSchema: z.object({
+        projectId: nonEmptyString,
+        date: optionalNonEmptyString.describe(
+          "Optional YYYY-MM-DD filter (e.g. today's date in WIB). Omit to list all scheduled content tasks.",
+        ),
+        status: optionalNonEmptyString,
+      }),
+    },
+    async (args) => {
+      return run(async () => {
+        const qs = new URLSearchParams({
+          limit: "100",
+          sortBy: "dueDate",
+          sortOrder: "asc",
+        });
+        if (args.status) {
+          qs.set("status", args.status);
+        }
+        const res = await client.json<{
+          tasks?: Array<{
+            id: string;
+            number?: number;
+            title: string;
+            description?: string | null;
+            status: string;
+            priority?: string | null;
+            dueDate?: string | null;
+          }>;
+        }>(`/api/task/tasks/${encodeURIComponent(args.projectId)}?${qs}`);
+
+        const targetDate = args.date?.trim();
+        const items = (res.tasks ?? [])
+          .map((t) => {
+            const desc = t.description ?? "";
+            const urlMatch = desc.match(/\*\*Video URL:\*\*\s*(\S+)/i);
+            const waMatch = desc.match(/\*\*WhatsApp Target:\*\*\s*(.+)/i);
+            const capMatch = desc.match(
+              /###\s*Caption\s*\r?\n([\s\S]*?)(?:\r?\n###\s*Notes|$)/i,
+            );
+            const dueWib = t.dueDate
+              ? new Date(t.dueDate).toLocaleDateString("sv-SE", {
+                  timeZone: "Asia/Jakarta",
+                })
+              : null;
+            return {
+              id: t.id,
+              number: t.number ?? null,
+              title: t.title,
+              status: t.status,
+              priority: t.priority ?? null,
+              dueDate: t.dueDate ?? null,
+              scheduledDateWib: dueWib,
+              videoUrl: urlMatch?.[1]?.trim() ?? null,
+              whatsappTarget: waMatch?.[1]?.trim() ?? null,
+              caption: capMatch?.[1]?.trim() ?? null,
+            };
+          })
+          .filter((item) => {
+            if (!item.videoUrl) return false;
+            if (targetDate && item.scheduledDateWib !== targetDate) {
+              return false;
+            }
+            return true;
+          });
+
+        return {
+          projectId: args.projectId,
+          dateFilter: targetDate ?? null,
+          count: items.length,
+          items,
+        };
+      });
+    },
+  );
 }

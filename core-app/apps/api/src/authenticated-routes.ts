@@ -9,6 +9,7 @@ import billing from "./billing";
 import calendarFeed from "./calendar-feed";
 import column from "./column";
 import comment from "./comment";
+import contentMedia from "./content-media";
 import customField from "./custom-field";
 import discordIntegration from "./discord-integration";
 import externalLink from "./external-link";
@@ -46,6 +47,7 @@ export function registerAuthenticatedRoutes(api: OpenAPIHono<ApiEnvironment>) {
   const columnApi = api.route("/column", column);
   const activityApi = api.route("/activity", activity);
   const commentApi = api.route("/comment", comment);
+  const contentMediaApi = api.route("/content-media", contentMedia);
   const timeEntryApi = api.route("/time-entry", timeEntry);
   const labelApi = api.route("/label", label);
   const notificationApi = api.route("/notification", notification);
@@ -118,6 +120,7 @@ export function registerAuthenticatedRoutes(api: OpenAPIHono<ApiEnvironment>) {
     columnApi,
     activityApi,
     commentApi,
+    contentMediaApi,
     timeEntryApi,
     labelApi,
     notificationApi,

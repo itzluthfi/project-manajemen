@@ -620,3 +620,40 @@ export async function deleteS3Object(key: string): Promise<void> {
     }),
   );
 }
+
+export async function uploadContentMediaObject({
+  filename,
+  contentType,
+  body,
+}: {
+  filename: string;
+  contentType: string;
+  body: Buffer | Uint8Array;
+}): Promise<{ id: string; key: string }> {
+  const config = getStorageConfig();
+  const client = getClient(config);
+  const safeName =
+    filename
+      .replace(/[^a-zA-Z0-9._-]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(-64) || "media.mp4";
+  const id = `${createId()}-${safeName}`;
+  const key = applyKeyPrefix(config.keyPrefix, `content-media/${id}`);
+
+  await client.send(
+    new PutObjectCommand({
+      Bucket: config.bucket,
+      Key: key,
+      Body: body,
+      ContentType: contentType,
+    }),
+  );
+
+  return { id, key };
+}
+
+export async function getContentMediaObject(id: string): Promise<AssetObject> {
+  const config = getStorageConfig();
+  const key = applyKeyPrefix(config.keyPrefix, `content-media/${id}`);
+  return getPrivateObject(key);
+}
